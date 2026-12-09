@@ -2,9 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 
-type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean }
+type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; image?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
+const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
+// zmniejsza zdjęcie do max 1600 px, JPEG (szybciej i mniej miejsca)
+async function shrink(f: File): Promise<Blob> {
+  if (f.type === 'image/gif') return f
+  const img = await createImageBitmap(f).catch(() => null)
+  if (!img) return f
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+  return await new Promise(r => c.toBlob(b => r(b || f), 'image/jpeg', 0.8))
+}
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
@@ -87,7 +98,7 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
 const EMOJI = ['😂','🤣','😅','😊','😍','😘','😎','🤔','🙄','😏','😬','😱','😭','😡','🤯','🥳','🤫','🤐','😴','🤡','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','🤝','✌️','🤞','🖕','❤️','💔','🔥','💯','✅','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
 const QUICK = ['👍','😂','❤️','😮','😡','👀']
 type Reac = { message_id: number; team: number; emoji: string }
-type Out = { key: string; body: string; ann: boolean; reply: number | null; failed?: boolean }
+type Out = { key: string; body: string; ann: boolean; reply: number | null; file?: Blob; preview?: string; failed?: boolean }
 
 function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked: () => void }) {
   const admin = me === 0
@@ -110,7 +121,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
     if (!el) return alert('Tej wiadomości już nie ma.')
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setFlash(id); setTimeout(() => setFlash(null), 1400)
   }
-  const short = (t: string) => t.length > 70 ? t.slice(0, 70) + '…' : t
+  const short = (t: string) => !t ? '📷 Zdjęcie' : t.length > 70 ? t.slice(0, 70) + '…' : t
 
   const add = (list: Msg[]) => setMsgs(m => {
     const byId = new Map(m.map(x => [x.id, x])); list.forEach(x => byId.set(x.id, x))
@@ -147,10 +158,18 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
 
   useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
 
-  const send = async (body: string, isAnn: boolean, rep: number | null, key = String(Date.now() + Math.random())) => {
-    setOut(o => [...o.filter(x => x.key !== key), { key, body, ann: isAnn, reply: rep }])
+  const send = async (body: string, isAnn: boolean, rep: number | null, key = String(Date.now() + Math.random()), file?: Blob, preview?: string) => {
+    setOut(o => [...o.filter(x => x.key !== key), { key, body, ann: isAnn, reply: rep, file, preview }])
     atEnd.current = true
-    const { data, error } = await sb.rpc('send', { p_room: roomId, p_body: body, p_ann: isAnn, p_reply: rep })
+    let image: string | null = null
+    if (file) {
+      const { data: u } = await sb.auth.getUser()
+      const ext = file.type === 'image/gif' ? 'gif' : 'jpg'
+      image = `${u.user?.id}/${crypto.randomUUID()}.${ext}`
+      const up = await sb.storage.from('photos').upload(image, file, { contentType: file.type || 'image/jpeg' })
+      if (up.error) return setOut(o => o.map(x => x.key === key ? { ...x, failed: true } : x))
+    }
+    const { data, error } = await sb.rpc('send', { p_room: roomId, p_body: body, p_ann: isAnn, p_reply: rep, p_image: image })
     if (error) return setOut(o => o.map(x => x.key === key ? { ...x, failed: true } : x))
     if (data) add([data as Msg])
     setOut(o => o.filter(x => x.key !== key))
@@ -187,6 +206,17 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       {admin && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('admin_pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) alert(error.message) }}>📌</button>}
     </div>
   )
+  const [view, setView] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f || !roomId) return
+    const blob = await shrink(f)
+    if (blob.size > 5 * 1024 * 1024) return alert('Za duże zdjęcie (max 5 MB).')
+    const b = text.trim(); setText(''); setEmo(false)
+    send(b, admin && ann, reply?.id ?? null, undefined, blob, URL.createObjectURL(blob)); setAnn(false); setReply(null)
+  }
+  const pic = (src: string) => <img className="photo" src={src} alt="" loading="lazy" onClick={ev => { ev.stopPropagation(); setView(src) }} />
   const insertEmoji = (e: string) => { setText(t => (t + e).slice(0, 500)); inRef.current?.focus() }
 
   return (
@@ -211,19 +241,19 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           ))}</div>
           const picker = pick === m.id && actions(m)
           const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
-          if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.body}{picker}{reactBar}</div>
+          if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}{m.body}{picker}{reactBar}</div>
           return (
             <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (flash === m.id ? ' flash' : '')}>
               {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
-              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{quote(m.reply_to)}{m.body}<time>{marks}{hhmm(m.created_at)}</time></div>
+              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}{m.body}<time>{marks}{hhmm(m.created_at)}</time></div>
               {picker}{reactBar}
             </div>
           )
         })}
         {out.map(o => (
           <div key={o.key} className="row mine pending">
-            <div className="bubble">{quote(o.reply)}{o.body}<time>{o.failed ? '!' : '…'}</time></div>
-            {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.reply, o.key)}>Nie wysłano — ponów</button>}
+            <div className="bubble">{quote(o.reply)}{o.preview && <img className="photo" src={o.preview} alt="" />}{o.body}<time>{o.failed ? '!' : '…'}</time></div>
+            {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.reply, o.key, o.file, o.preview)}>Nie wysłano — ponów</button>}
           </div>
         ))}
         <div ref={endRef} />
@@ -233,6 +263,8 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}>{e}</button>)}</div>}
       <form className="compose" onSubmit={submit}>
         {admin && <button type="button" className={'annbtn' + (ann ? ' on' : '')} onClick={() => setAnn(a => !a)} title="Ogłoszenie">📣</button>}
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
+        <button type="button" className="annbtn" onClick={() => fileRef.current?.click()} aria-label="Zdjęcie">📷</button>
         <button type="button" className={'annbtn' + (emo ? ' on2' : '')} onClick={() => setEmo(v => !v)} aria-label="Emotki">🙂</button>
         <input ref={inRef} value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder={ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
         <button disabled={!text.trim()}>➤</button>
@@ -244,6 +276,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
         </Sheet>
       )}
+      {view && <div className="viewer" onClick={() => setView('')}><img src={view} alt="" /></div>}
       {sheet === 'pins' && (
         <Sheet onClose={() => setSheet('')} title="Przypięte">
           <h3 className="sub">📌 Dla wszystkich</h3>
@@ -322,8 +355,14 @@ function Admin({ onClose }: { onClose: () => void }) {
 
       <section>
         <h3>Koniec gry</h3>
-        <p className="muted">Kasuje wszystkie wiadomości i reakcje, daje nowe hasła i wylogowuje wszystkich.</p>
-        <button className="danger" onClick={() => call('admin_wipe', undefined, 'Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')}>Wyczyść wszystko</button>
+        <p className="muted">Kasuje wszystkie wiadomości, zdjęcia i reakcje, daje nowe hasła i wylogowuje wszystkich.</p>
+        <button className="danger" onClick={async () => {
+          if (!confirm('Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')) return
+          const { data } = await sb.from('messages').select('image').not('image', 'is', null)
+          const paths = (data || []).map((x: any) => x.image as string)
+          for (let i = 0; i < paths.length; i += 100) await sb.storage.from('photos').remove(paths.slice(i, i + 100))
+          call('admin_wipe')
+        }}>Wyczyść wszystko</button>
       </section>
     </Sheet>
   )

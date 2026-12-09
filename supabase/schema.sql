@@ -46,6 +46,12 @@ create table if not exists public.messages (
 );
 alter table public.messages add column if not exists reply_to bigint references public.messages (id) on delete set null;
 alter table public.messages add column if not exists pinned boolean not null default false;
+alter table public.messages add column if not exists image text;
+-- tekst może być pusty, jeśli jest zdjęcie
+alter table public.messages drop constraint if exists messages_body_check;
+alter table public.messages drop constraint if exists messages_body_or_image;
+alter table public.messages add constraint messages_body_or_image
+  check (char_length(body) <= 500 and (char_length(body) > 0 or image is not null));
 create index if not exists messages_room on public.messages (room_id, id);
 
 create table if not exists public.reactions (
@@ -58,6 +64,7 @@ create table if not exists public.reactions (
 -- ===== stare wersje funkcji (inne parametry / typy) =====
 drop function if exists public.send(uuid, text, boolean);
 drop function if exists public.send(uuid, text, boolean, bigint);
+drop function if exists public.send(uuid, text, boolean, bigint, text);
 drop function if exists public.admin_state();
 drop function if exists public.owner_new_link();
 drop function if exists public.owner_drop_link();
@@ -167,7 +174,7 @@ begin
 end $$;
 
 -- ===== wiadomości i reakcje =====
-create function public.send(p_room uuid, p_body text, p_ann boolean default false, p_reply bigint default null) returns public.messages
+create function public.send(p_room uuid, p_body text, p_ann boolean default false, p_reply bigint default null, p_image text default null) returns public.messages
 language plpgsql security definer set search_path = public as $$
 declare t int; r rooms; m messages;
 begin
@@ -175,9 +182,11 @@ begin
   if r.id is null or not public.can_see(r) then raise exception 'brak dostępu'; end if;
   if public.is_admin() then t := 0; else t := public.my_team(); end if;
   if t is null then raise exception 'brak dostępu'; end if;
-  insert into messages (room_id, team, ann, body, reply_to)
-    values (p_room, t, p_ann and t = 0, left(trim(p_body), 500),
-            (select id from messages where id = p_reply and room_id = p_room))
+  -- zdjęcie tylko z własnego folderu
+  if p_image is not null and p_image not like auth.uid()::text || '/%' then raise exception 'złe zdjęcie'; end if;
+  insert into messages (room_id, team, ann, body, reply_to, image)
+    values (p_room, t, p_ann and t = 0, left(trim(coalesce(p_body, '')), 500),
+            (select id from messages where id = p_reply and room_id = p_room), p_image)
     returning * into m;
   return m;
 end $$;
@@ -266,7 +275,7 @@ revoke all on all functions in schema public from public, anon;
 grant execute on function
   public.is_admin(), public.my_team(), public.is_owner(), public.can_see(public.rooms),
   public.login(text), public.logout(), public.team_count(), public.draw_state(), public.draw(),
-  public.send(uuid, text, boolean, bigint), public.react(bigint, text),
+  public.send(uuid, text, boolean, bigint, text), public.react(bigint, text),
   public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_pin(bigint, boolean), public.admin_wipe()
 to authenticated;
@@ -276,6 +285,22 @@ grant select on public.rooms, public.messages, public.reactions to authenticated
 do $$ begin alter publication supabase_realtime add table public.messages; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.rooms; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.reactions; exception when duplicate_object then null; end $$;
+
+-- ===== zdjęcia (Storage) =====
+-- publiczny odczyt po losowej nazwie; wysyłać może zalogowany zespół/admin do swojego folderu; kasować tylko admin
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('photos', 'photos', true, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+  on conflict (id) do update set public = true, file_size_limit = 5242880;
+drop policy if exists photos_upload on storage.objects;
+create policy photos_upload on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text
+              and (public.is_admin() or public.my_team() is not null));
+drop policy if exists photos_delete on storage.objects;
+create policy photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and public.is_admin());
+drop policy if exists photos_list on storage.objects;
+create policy photos_list on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and public.is_admin());
 
 -- ===== start =====
 delete from public.owners where user_id is not null;
