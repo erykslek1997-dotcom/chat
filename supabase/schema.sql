@@ -240,7 +240,7 @@ end $$;
 
 revoke all on all functions in schema public from public, anon;
 grant execute on function public.login(text), public.logout(), public.send(uuid, text, boolean), public.team_count(),
-  public.is_admin(), public.my_team(), public.is_owner(), public.owner_new_link(), public.owner_drop_link(), public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean),
+  public.is_admin(), public.my_team(), public.can_see(public.rooms), public.is_owner(), public.owner_new_link(), public.owner_drop_link(), public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean),
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_room(text, int[]), public.admin_delete_room(uuid),
   public.admin_wipe() to authenticated;
 grant select on public.rooms, public.messages to authenticated;
