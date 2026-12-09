@@ -105,7 +105,7 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
 }
 
 // własne emotki: w tekście i reakcjach zapisane jako :nazwa:
-const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg' }
+const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg' }
 const CRE = /:([a-z0-9_]+):/g
 function E({ e }: { e: string }) {
   const m = /^:([a-z0-9_]+):$/.exec(e)
@@ -119,7 +119,7 @@ function Txt({ t }: { t: string }) {
   })
   out.push(t.slice(last)); return <>{out}</>
 }
-const EMOJI = [':ziom:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+const EMOJI = [':ziom:',':dusi:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
 const QUICK0 = ['👍','😂','❤️','😮','😡','👀']
 const QKEY = 'czat.quick.v1'
 const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getItem(QKEY) || ''); return Array.isArray(q) && q.length === 6 ? q : QUICK0 } catch { return QUICK0 } }
