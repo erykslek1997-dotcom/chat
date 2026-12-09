@@ -96,7 +96,9 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
 }
 
 const EMOJI = ['🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
-const QUICK = ['👍','😂','❤️','😮','😡','👀']
+const QUICK0 = ['👍','😂','❤️','😮','😡','👀']
+const QKEY = 'czat.quick.v1'
+const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getItem(QKEY) || ''); return Array.isArray(q) && q.length === 6 ? q : QUICK0 } catch { return QUICK0 } }
 type Reac = { message_id: number; team: number; emoji: string }
 type Out = { key: string; body: string; ann: boolean; reply: number | null; file?: Blob; preview?: string; failed?: boolean }
 
@@ -106,7 +108,11 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
-  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins'>('')
+  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick'>('')
+  const [QUICK, setQuick] = useState(readQuick)
+  const [slot, setSlot] = useState(0)
+  const [more, setMore] = useState<number | null>(null)
+  const setQ = (i: number, e: string) => setQuick(q => { const n = [...q]; n[i] = e; try { localStorage.setItem(QKEY, JSON.stringify(n)) } catch {} ; return n })
   const [text, setText] = useState(''); const [ann, setAnn] = useState(false)
   const [emo, setEmo] = useState(false); const [pick, setPick] = useState<number | null>(null)
   const endRef = useRef<HTMLDivElement>(null); const inRef = useRef<HTMLInputElement>(null)
@@ -199,7 +205,8 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   }
   const actions = (m: Msg) => (
     <div className="quick" onClick={ev => ev.stopPropagation()}>
-      {QUICK.map(e => <button key={e} onClick={() => react(m.id, e)}>{e}</button>)}
+      {QUICK.map((e, i) => <button key={i} onClick={() => react(m.id, e)}>{e}</button>)}
+      <button title="Inna reakcja" onClick={() => { setMore(m.id); setPick(null) }}>➕</button>
       <span className="sep" />
       <button title="Odpowiedz" onClick={() => { setReply(m); setPick(null); inRef.current?.focus() }}>↩︎</button>
       <button title={myPins.includes(m.id) ? 'Odepnij u mnie' : 'Przypnij dla mnie'} className={myPins.includes(m.id) ? 'on' : ''} onClick={() => { toggleMyPin(m.id); setPick(null) }}>🔖</button>
@@ -272,11 +279,25 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
 
       {sheet === 'menu' && (
         <Sheet onClose={() => setSheet('')} title="Menu">
+          <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.join(' ')}</small></span></button>
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
         </Sheet>
       )}
       {view && <div className="viewer" onClick={() => setView('')}><img src={view} alt="" /></div>}
+      {more !== null && (
+        <Sheet onClose={() => setMore(null)} title="Reakcja">
+          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { react(more, e); setMore(null) }}>{e}</button>)}</div>
+        </Sheet>
+      )}
+      {sheet === 'quick' && (
+        <Sheet onClose={() => setSheet('')} title="Szybkie reakcje">
+          <p className="muted">Stuknij miejsce, potem emotkę, którą chcesz tam mieć.</p>
+          <div className="slots">{QUICK.map((e, i) => <button key={i} className={i === slot ? 'on' : ''} onClick={() => setSlot(i)}>{e}</button>)}</div>
+          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { setQ(slot, e); setSlot(s => (s + 1) % 6) }}>{e}</button>)}</div>
+          <button className="ghost" onClick={() => { setQuick(QUICK0); try { localStorage.removeItem(QKEY) } catch {} }}>Przywróć domyślne</button>
+        </Sheet>
+      )}
       {sheet === 'pins' && (
         <Sheet onClose={() => setSheet('')} title="Przypięte">
           <h3 className="sub">📌 Dla wszystkich</h3>

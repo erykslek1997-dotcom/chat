@@ -75,3 +75,6 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .viewer{position:fixed;inset:0;background:#000e;z-index:20;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain}
 .compose .annbtn{width:40px}
+.sheetgrid{border:0;background:transparent;max-height:50vh;padding:0}
+.slots{display:flex;gap:6px;justify-content:space-between}
+.slots button{flex:1;background:var(--bg);font-size:26px;padding:8px 0}.slots button.on{outline:2px solid var(--me)}
