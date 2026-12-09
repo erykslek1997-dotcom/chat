@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="f" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="#ffd966"/><stop offset="1" stop-color="#f5b833"/></radialGradient>
+    <linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#0f4d2a"/><stop offset=".35" stop-color="#2f8a4e"/><stop offset="1" stop-color="#0a3a1f"/></linearGradient>
+  </defs>
+  <!-- koszula -->
+  <path d="M30 128 C30 108 40 96 56 94 L96 94 C110 98 118 110 118 128 Z" fill="#fbfbfd" stroke="#dadbe2" stroke-width="1.5"/>
+  <path d="M68 94 L76 106 L84 94" stroke="#cfd0d8" stroke-width="2.5" fill="none"/>
+  <circle cx="76" cy="114" r="1.6" fill="#cfd0d8"/><circle cx="76" cy="124" r="1.6" fill="#cfd0d8"/>
+  <!-- głowa -->
+  <circle cx="76" cy="52" r="36" fill="url(#f)"/>
+  <!-- broda pełna -->
+  <path d="M41 56 C42 84 58 98 76 98 C94 98 110 84 111 56 C106 70 100 74 94 72 C88 66 64 66 58 72 C52 74 46 70 41 56Z" fill="#6b4122"/>
+  <path d="M60 74 C66 70 86 70 92 74 C86 78 66 78 60 74Z" fill="#5a3519"/>
+  <!-- usta zadowolone -->
+  <path d="M66 80 C72 84 80 84 86 79" stroke="#f0a57a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- włosy rozczochrane -->
+  <path d="M40 46 C36 20 56 8 76 10 C100 10 116 24 112 48 C108 36 102 30 94 30 C96 24 90 20 84 24 C78 18 66 20 62 28 C54 26 46 32 44 40 Z" fill="#7a4a24"/>
+  <path d="M56 16 C66 8 88 8 100 18 M50 26 C56 18 64 16 70 18" stroke="#9c6334" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- oczy przymrużone, cwane -->
+  <path d="M56 50 q6 -3 12 0 M84 50 q6 -3 12 0" stroke="#7a4a24" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M57 57 q5 -4 10 0 M85 57 q5 -4 10 0" stroke="#3b2a1a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <!-- nos -->
+  <path d="M75 55 C72 63 74 66 80 65" stroke="#d9952a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- butelka -->
+  <g transform="rotate(-8 30 80)">
+    <rect x="22" y="20" width="14" height="22" rx="3" fill="#123d24"/>
+    <rect x="21" y="16" width="16" height="8" rx="2" fill="#1b1b1b"/>
+    <path d="M22 40 C14 48 10 56 10 66 L10 124 L48 124 L48 66 C48 56 44 48 36 40 Z" fill="url(#b)"/>
+    <rect x="10" y="70" width="38" height="36" fill="#14181c"/>
+    <path d="M12 74 H46 M12 102 H46" stroke="#d9b45a" stroke-width="1.6"/>
+    <path d="M23 82 h12 v9 l-6 4 l-6 -4z" fill="none" stroke="#e8dcc0" stroke-width="1.4"/>
+    <path d="M16 50 C14 60 14 90 16 118" stroke="#9fe0b4" stroke-width="2.5" fill="none" opacity=".5" stroke-linecap="round"/>
+  </g>
+  <!-- dłoń -->
+  <ellipse cx="32" cy="118" rx="14" ry="9" fill="#f5b833" stroke="#c98a1c" stroke-width="1.6"/>
+</svg>
