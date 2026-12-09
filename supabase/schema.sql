@@ -208,7 +208,7 @@ language plpgsql security definer set search_path = public as $$
 declare i int;
 begin
   perform public.need_admin();
-  update teams set pass = 'x' || n, user_id = null where true;
+  update teams set pass = 'x' || n, user_id = null where n > 0;
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
 end $$;
 
@@ -233,7 +233,7 @@ create or replace function public.admin_wipe() returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.need_admin();
-  delete from messages where true;
+  delete from messages where id > 0;
   delete from rooms where members is not null;
   perform public.admin_new_passwords();
 end $$;
@@ -382,7 +382,7 @@ language plpgsql security definer set search_path = public as $$
 declare i int;
 begin
   perform public.need_admin();
-  update teams set pass = 'x' || n, user_id = null, drawn = false where true;
+  update teams set pass = 'x' || n, user_id = null, drawn = false where n > 0;
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
 end $$;
 
