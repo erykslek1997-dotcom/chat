@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="f" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="#ffd966"/><stop offset="1" stop-color="#f5b833"/></radialGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3f"/><stop offset="1" stop-color="#141416"/></linearGradient>
+  </defs>
+  <g stroke="#5c3a1c" stroke-width="7" stroke-linecap="round" fill="none">
+    <path d="M23 50 C17 70 21 90 15 110"/><path d="M31 58 C27 78 31 96 26 118"/>
+    <path d="M105 50 C111 70 107 90 113 110"/><path d="M97 58 C101 78 97 96 102 118"/>
+  </g>
+  <g stroke="#8a5a2e" stroke-width="2.5" stroke-linecap="round" opacity=".8">
+    <path d="M17 70l6 2M19 86l6 2M16 100l6 2M26 76l6 2M27 92l6 2M25 106l6 2"/>
+    <path d="M111 70l-6 2M109 86l-6 2M112 100l-6 2M102 76l-6 2M101 92l-6 2M103 106l-6 2"/>
+  </g>
+  <path d="M30 108 C40 124 88 124 98 108" stroke="#1a1a1c" stroke-width="6" fill="none"/>
+  <circle cx="64" cy="68" r="44" fill="url(#f)"/>
+  <!-- zarost: lekki -->
+  <path d="M26 78 C30 102 46 112 64 112 C82 112 98 102 102 78 C96 92 86 100 64 100 C42 100 32 92 26 78Z" fill="#7a5230" opacity=".35"/>
+  <g fill="#5a3a1f" opacity=".4">
+    <circle cx="38" cy="96" r="1.3"/><circle cx="45" cy="103" r="1.3"/><circle cx="54" cy="107" r="1.3"/><circle cx="64" cy="109" r="1.3"/>
+    <circle cx="74" cy="107" r="1.3"/><circle cx="83" cy="103" r="1.3"/><circle cx="90" cy="96" r="1.3"/>
+  </g>
+  <!-- czapka niżej nie schodzi niż czoło -->
+  <path d="M19 48 C17 16 42 4 64 4 C86 4 111 16 109 48 Z" fill="url(#g)"/>
+  <rect x="17" y="38" width="94" height="14" rx="7" fill="#26262a"/>
+  <g stroke="#45454b" stroke-width="2.2">
+    <path d="M28 40v10M36 40v10M44 40v10M52 40v10M60 40v10M68 40v10M76 40v10M84 40v10M92 40v10M100 40v10"/>
+  </g>
+  <g stroke="#3b3b41" stroke-width="2" opacity=".8">
+    <path d="M38 16v21M48 10v27M58 8v29M68 8v29M78 10v27M88 16v21"/>
+  </g>
+  <g stroke="#5c3a1c" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M21 54 C19 68 22 80 19 92"/><path d="M107 54 C109 68 106 80 109 92"/>
+  </g>
+  <!-- okulary -->
+  <path d="M30 66 L21 60 M98 66 L107 60" stroke="#c9a14a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M57 64 C61 61 67 61 71 64" stroke="#c9a14a" stroke-width="3" fill="none"/>
+  <circle cx="44" cy="68" r="13.5" fill="#232326" stroke="#c9a14a" stroke-width="3"/>
+  <circle cx="84" cy="68" r="13.5" fill="#232326" stroke="#c9a14a" stroke-width="3"/>
+  <path d="M36 63 q4 -5 10 -5 M76 63 q4 -5 10 -5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".5"/>
+  <!-- nos -->
+  <path d="M63 74 C60 81 62 84 67 83" stroke="#d9952a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- wąsik cienki -->
+  <path d="M53 88 C58 86 68 86 75 87" stroke="#6b4526" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".55"/>
+  <!-- usta: zaciśnięty uśmieszek w bok -->
+  <path d="M52 93 C58 96 68 96 77 90" stroke="#8a3a1c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <path d="M55 96.5 C62 99 69 98.5 74 95.5" stroke="#e39a3a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+  <circle cx="80" cy="88" r="1.6" fill="#8a3a1c"/>
+  <ellipse cx="88" cy="84" rx="6" ry="3.5" fill="#f08a5d" opacity=".35"/>
+</svg>

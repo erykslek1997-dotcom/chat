@@ -104,7 +104,22 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
   )
 }
 
-const EMOJI = ['🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+// własne emotki: w tekście i reakcjach zapisane jako :nazwa:
+const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg' }
+const CRE = /:([a-z0-9_]+):/g
+function E({ e }: { e: string }) {
+  const m = /^:([a-z0-9_]+):$/.exec(e)
+  return m && CUSTOM[m[1]] ? <img className="cemo" src={CUSTOM[m[1]]} alt={e} draggable={false} /> : <>{e}</>
+}
+function Txt({ t }: { t: string }) {
+  const out: React.ReactNode[] = []; let last = 0
+  t.replace(CRE, (all, name, i) => {
+    if (!CUSTOM[name]) return all
+    out.push(t.slice(last, i), <img key={i} className="cemo" src={CUSTOM[name]} alt={all} />); last = i + all.length; return all
+  })
+  out.push(t.slice(last)); return <>{out}</>
+}
+const EMOJI = [':ziom:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
 const QUICK0 = ['👍','😂','❤️','😮','😡','👀']
 const QKEY = 'czat.quick.v1'
 const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getItem(QKEY) || ''); return Array.isArray(q) && q.length === 6 ? q : QUICK0 } catch { return QUICK0 } }
@@ -237,11 +252,11 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const pinnedAll = msgs.filter(m => m.pinned)
   const quote = (id?: number | null) => {
     if (!id) return null; const q = byId.get(id)
-    return <div className="quote" onClick={ev => { ev.stopPropagation(); jump(id) }}><b>{q ? who(q.team) : ''}</b>{q ? short(q.body) : 'wiadomość usunięta'}</div>
+    return <div className="quote" onClick={ev => { ev.stopPropagation(); jump(id) }}><b>{q ? who(q.team) : ''}</b>{q ? <Txt t={short(q.body)} /> : 'wiadomość usunięta'}</div>
   }
   const actions = (m: Msg) => (
     <div className="quick" onClick={ev => ev.stopPropagation()}>
-      {QUICK.map((e, i) => <button key={i} onClick={() => react(m.id, e)}>{e}</button>)}
+      {QUICK.map((e, i) => <button key={i} onClick={() => react(m.id, e)}><E e={e} /></button>)}
       <button title="Inna reakcja" onClick={() => { setMore(m.id); setPick(null) }}>➕</button>
       <span className="sep" />
       <button title="Odpowiedz" onClick={() => { setReply(m); setPick(null); inRef.current?.focus() }}>↩︎</button>
@@ -271,7 +286,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
       {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
-        <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small>{short(pinnedAll[pinnedAll.length - 1].body)}</span></button>}
+        <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
       <main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
@@ -280,30 +295,30 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           const showName = !mine && (!prev || prev.team !== m.team || prev.ann)
           const rs = reacFor(m.id)
           const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
-            <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); setWhoMsg(m.id) }}>{e}{ts.length > 1 && <small>{ts.length}</small>}</button>
+            <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); setWhoMsg(m.id) }}><E e={e} />{ts.length > 1 && <small>{ts.length}</small>}</button>
           ))}</div>
           const picker = pick === m.id && actions(m)
           const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
-          if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}{m.body}{picker}{reactBar}</div>
+          if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
           return (
             <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (flash === m.id ? ' flash' : '')}>
               {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
-              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}{m.body}<time>{marks}{hhmm(m.created_at)}</time></div>
+              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /><time>{marks}{hhmm(m.created_at)}</time></div>
               {picker}{reactBar}
             </div>
           )
         })}
         {out.map(o => (
           <div key={o.key} className="row mine pending">
-            <div className="bubble">{quote(o.reply)}{o.preview && <img className="photo" src={o.preview} alt="" />}{o.body}<time>{o.failed ? '!' : '…'}</time></div>
+            <div className="bubble">{quote(o.reply)}{o.preview && <img className="photo" src={o.preview} alt="" />}<Txt t={o.body} /><time>{o.failed ? '!' : '…'}</time></div>
             {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.reply, o.key, o.file, o.preview)}>Nie wysłano — ponów</button>}
           </div>
         ))}
         <div ref={endRef} />
       </main>
 
-      {reply && <div className="replying"><div><small>Odpowiedź do: {who(reply.team)}</small>{short(reply.body)}</div><button className="ghost" onClick={() => setReply(null)}>✕</button></div>}
-      {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}>{e}</button>)}</div>}
+      {reply && <div className="replying"><div><small>Odpowiedź do: {who(reply.team)}</small><Txt t={short(reply.body)} /></div><button className="ghost" onClick={() => setReply(null)}>✕</button></div>}
+      {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}><E e={e} /></button>)}</div>}
       <form className="compose" onSubmit={submit}>
         {admin && <button type="button" className={'annbtn' + (ann ? ' on' : '')} onClick={() => setAnn(a => !a)} title="Ogłoszenie">📣</button>}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
@@ -315,7 +330,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
 
       {sheet === 'menu' && (
         <Sheet onClose={() => setSheet('')} title="Menu">
-          <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.join(' ')}</small></span></button>
+          <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
         </Sheet>
@@ -326,7 +341,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           {reacFor(whoMsg).length === 0 && <p className="muted">Brak reakcji.</p>}
           {reacFor(whoMsg).map(([e, ts]) => (
             <div key={e} className="whorow">
-              <span className="big">{e}</span>
+              <span className="big"><E e={e} /></span>
               <span className="teams">{ts.slice().sort((a, b) => a - b).map(t => <span key={t} className={t === me ? 'me2' : ''}>{who(t)}</span>)}</span>
               <button className={ts.includes(me) ? 'ghost danger' : 'ghost'} onClick={() => react(whoMsg, e)}>{ts.includes(me) ? 'Zdejmij' : 'Też'}</button>
             </div>
@@ -335,14 +350,14 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       )}
       {more !== null && (
         <Sheet onClose={() => setMore(null)} title="Reakcja">
-          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { react(more, e); setMore(null) }}>{e}</button>)}</div>
+          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { react(more, e); setMore(null) }}><E e={e} /></button>)}</div>
         </Sheet>
       )}
       {sheet === 'quick' && (
         <Sheet onClose={() => setSheet('')} title="Szybkie reakcje">
           <p className="muted">Stuknij miejsce, potem emotkę, którą chcesz tam mieć.</p>
-          <div className="slots">{QUICK.map((e, i) => <button key={i} className={i === slot ? 'on' : ''} onClick={() => setSlot(i)}>{e}</button>)}</div>
-          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { setQ(slot, e); setSlot(s => (s + 1) % 6) }}>{e}</button>)}</div>
+          <div className="slots">{QUICK.map((e, i) => <button key={i} className={i === slot ? 'on' : ''} onClick={() => setSlot(i)}><E e={e} /></button>)}</div>
+          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { setQ(slot, e); setSlot(s => (s + 1) % 6) }}><E e={e} /></button>)}</div>
           <button className="ghost" onClick={() => { setQuick(QUICK0); try { localStorage.removeItem(QKEY) } catch {} }}>Przywróć domyślne</button>
         </Sheet>
       )}
@@ -352,14 +367,14 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           {pinnedAll.length === 0 && <p className="muted">Nic nie jest przypięte. Stuknij w wiadomość i wybierz 📌.</p>}
           {pinnedAll.map(m => (
             <div key={m.id} className="line between">
-              <button className="item grow" onClick={() => jump(m.id)}><span><small>{who(m.team)} · {hhmm(m.created_at)}{m.pinned_by != null ? ` · przypiął: ${who(m.pinned_by)}` : ''}</small>{short(m.body)}</span></button>
+              <button className="item grow" onClick={() => jump(m.id)}><span><small>{who(m.team)} · {hhmm(m.created_at)}{m.pinned_by != null ? ` · przypiął: ${who(m.pinned_by)}` : ''}</small><Txt t={short(m.body)} /></span></button>
               {(admin || m.pinned_by === me) && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: false }); if (error) alert(error.message) }}>✕</button>}
             </div>))}
           <h3 className="sub">🔖 Moje (widzę tylko ja)</h3>
           {myPins.length === 0 && <p className="muted">Stuknij w wiadomość i wybierz 🔖, żeby ją tu zapisać.</p>}
           {myPins.map(id => { const m = byId.get(id); return (
             <div key={id} className="line between">
-              <button className="item grow" onClick={() => jump(id)}><span><small>{m ? who(m.team) + ' · ' + hhmm(m.created_at) : ''}</small>{m ? short(m.body) : 'wiadomość usunięta'}</span></button>
+              <button className="item grow" onClick={() => jump(id)}><span><small>{m ? who(m.team) + ' · ' + hhmm(m.created_at) : ''}</small>{m ? <Txt t={short(m.body)} /> : 'wiadomość usunięta'}</span></button>
               <button className="ghost danger" onClick={() => toggleMyPin(id)}>✕</button>
             </div>) })}
         </Sheet>

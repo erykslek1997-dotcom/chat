@@ -83,3 +83,5 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .whorow .teams{flex:1;display:flex;flex-wrap:wrap;gap:4px}
 .whorow .teams span{background:var(--bg);border-radius:99px;padding:2px 10px;font-size:13px}
 .whorow .teams .me2{background:var(--me)}
+.cemo{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block}
+.emoji button .cemo,.quick .cemo,.slots .cemo,.whorow .big .cemo{width:1.1em;height:1.1em;vertical-align:-.15em}
