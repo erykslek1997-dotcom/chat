@@ -8,8 +8,10 @@ create extension if not exists pgcrypto with schema extensions;
 create table if not exists public.config (
   id int primary key default 1 check (id = 1),
   admin_hash text not null,
-  anon boolean not null default false
+  anon boolean not null default false,
+  link_hash text            -- link admina (tylko hash)
 );
+alter table public.config add column if not exists link_hash text;
 
 -- zespoły: numer, hasło (widzi je tylko admin przez funkcję), kto jest zalogowany
 create table if not exists public.teams (
@@ -19,8 +21,10 @@ create table if not exists public.teams (
 );
 
 create table if not exists public.admins (
-  user_id uuid primary key references auth.users (id) on delete cascade
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  via_link boolean not null default false
 );
+alter table public.admins add column if not exists via_link boolean not null default false;
 
 -- pokoje: members = null to pokój dla wszystkich
 create table if not exists public.rooms (
@@ -84,13 +88,17 @@ end $$;
 -- Jeden zespół = jedno urządzenie: nowe logowanie przejmuje zespół.
 create or replace function public.login(p_pass text) returns int
 language plpgsql security definer set search_path = public, extensions as $$
-declare uid uuid := auth.uid(); v int; h text;
+declare uid uuid := auth.uid(); v int; h text; l text;
 begin
   if uid is null then raise exception 'brak sesji'; end if;
   perform pg_sleep(0.3); -- spowalnia zgadywanie
-  select admin_hash into h from config where id = 1;
+  select admin_hash, link_hash into h, l from config where id = 1;
   if h is not null and crypt(p_pass, h) = h then
-    insert into admins (user_id) values (uid) on conflict do nothing;
+    insert into admins (user_id) values (uid) on conflict (user_id) do update set via_link = false;
+    return 0;
+  end if;
+  if l is not null and crypt(p_pass, l) = l then
+    insert into admins (user_id, via_link) values (uid, true) on conflict do nothing;
     return 0;
   end if;
   select n into v from teams where pass = upper(trim(p_pass));
@@ -126,6 +134,31 @@ language sql stable security definer set search_path = public as $$ select count
 create or replace function public.need_admin() returns void
 language plpgsql stable security definer set search_path = public as $$
 begin if not public.is_admin() then raise exception 'tylko admin'; end if; end $$;
+
+-- właściciel = zalogowany hasłem z SQL (nie z linku)
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from admins where user_id = auth.uid() and not via_link)
+$$;
+
+-- nowy link admina: stary przestaje działać, osoby z poprzedniego linku tracą dostęp
+create or replace function public.owner_new_link() returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare t text := encode(gen_random_bytes(12), 'hex');
+begin
+  if not public.is_owner() then raise exception 'tylko właściciel'; end if;
+  update config set link_hash = crypt(t, gen_salt('bf')) where id = 1;
+  delete from admins where via_link;
+  return t;
+end $$;
+
+create or replace function public.owner_drop_link() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_owner() then raise exception 'tylko właściciel'; end if;
+  update config set link_hash = null where id = 1;
+  delete from admins where via_link;
+end $$;
 
 -- hasła: w trybie anonimowym bez numerów i w losowej kolejności
 create or replace function public.admin_passwords() returns table (n int, pass text)
@@ -195,12 +228,11 @@ begin
   delete from messages where true;
   delete from rooms where members is not null;
   perform public.admin_new_passwords();
-  delete from admins where user_id <> auth.uid();
 end $$;
 
 revoke all on all functions in schema public from public, anon;
 grant execute on function public.login(text), public.logout(), public.send(uuid, text, boolean), public.team_count(),
-  public.is_admin(), public.my_team(), public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean),
+  public.is_admin(), public.my_team(), public.is_owner(), public.owner_new_link(), public.owner_drop_link(), public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean),
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_room(text, int[]), public.admin_delete_room(uuid),
   public.admin_wipe() to authenticated;
 grant select on public.rooms, public.messages to authenticated;

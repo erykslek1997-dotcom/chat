@@ -23,6 +23,13 @@ export default function App() {
         const r = await sb.auth.signInAnonymously()
         if (r.error) { setErr('Nie mogę się połączyć: ' + r.error.message); setReady(true); return }
       }
+      const link = new URLSearchParams(location.hash.slice(1)).get('admin')
+      if (link) {
+        history.replaceState(null, '', location.pathname)
+        const { data: r } = await sb.rpc('login', { p_pass: link })
+        if (r === 0) { setMe({ team: 0 }); setReady(true); return }
+        setErr('Ten link admina już nie działa.')
+      }
       const [{ data: adm }, { data: t }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('my_team')])
       if (adm) setMe({ team: 0 }); else if (typeof t === 'number') setMe({ team: t })
       setReady(true)
@@ -183,6 +190,14 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
   const [show, setShow] = useState(false)
   const [count, setCount] = useState(8)
   const [name, setName] = useState(''); const [pick, setPick] = useState<number[]>([])
+  const [owner, setOwner] = useState(false); const [link, setLink] = useState('')
+  useEffect(() => { sb.rpc('is_owner').then(({ data }) => setOwner(!!data)) }, [])
+  const newLink = async () => {
+    if (!confirm('Nowy link admina? Poprzedni przestanie działać.')) return
+    const { data, error } = await sb.rpc('owner_new_link'); if (error) return alert(error.message)
+    const url = location.origin + location.pathname + '#admin=' + data
+    setLink(url); try { await navigator.clipboard.writeText(url) } catch {}
+  }
   const load = async () => {
     const [{ data: s }, { data: p }] = await Promise.all([sb.rpc('admin_state'), sb.rpc('admin_passwords')])
     const s0 = (s as any[])?.[0]; if (s0) { setSt(s0); setCount(s0.teams) }
@@ -197,6 +212,14 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
 
   return (
     <Sheet title="Panel admina" onClose={onClose}>
+      {owner && <section>
+        <h3>Link admina</h3>
+        <p className="muted">Kto otworzy ten link, dostaje panel admina. Nowy link unieważnia poprzedni.</p>
+        <button onClick={newLink}>Wygeneruj link admina</button>
+        {link && <><input readOnly value={link} onFocus={e => e.target.select()} /><p className="muted">Skopiowano. Wyślij go adminowi gry.</p></>}
+        <button className="ghost danger" onClick={() => call('owner_drop_link', undefined, 'Wyłączyć link admina? Osoba z linkiem straci dostęp.')}>Wyłącz link</button>
+      </section>}
+
       <section>
         <h3>Zespoły</h3>
         <p className="muted">Zalogowanych: {st?.logged ?? '…'} / {st?.teams ?? '…'}</p>
