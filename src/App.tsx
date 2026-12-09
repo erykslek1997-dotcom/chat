@@ -112,6 +112,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const [QUICK, setQuick] = useState(readQuick)
   const [slot, setSlot] = useState(0)
   const [more, setMore] = useState<number | null>(null)
+  const [whoMsg, setWhoMsg] = useState<number | null>(null)
   const setQ = (i: number, e: string) => setQuick(q => { const n = [...q]; n[i] = e; try { localStorage.setItem(QKEY, JSON.stringify(n)) } catch {} ; return n })
   const [text, setText] = useState(''); const [ann, setAnn] = useState(false)
   const [emo, setEmo] = useState(false); const [pick, setPick] = useState<number | null>(null)
@@ -244,7 +245,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           const showName = !mine && (!prev || prev.team !== m.team || prev.ann)
           const rs = reacFor(m.id)
           const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
-            <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); react(m.id, e) }}>{e}{ts.length > 1 && <small>{ts.length}</small>}</button>
+            <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); setWhoMsg(m.id) }}>{e}{ts.length > 1 && <small>{ts.length}</small>}</button>
           ))}</div>
           const picker = pick === m.id && actions(m)
           const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
@@ -285,6 +286,18 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         </Sheet>
       )}
       {view && <div className="viewer" onClick={() => setView('')}><img src={view} alt="" /></div>}
+      {whoMsg !== null && (
+        <Sheet onClose={() => setWhoMsg(null)} title="Reakcje">
+          {reacFor(whoMsg).length === 0 && <p className="muted">Brak reakcji.</p>}
+          {reacFor(whoMsg).map(([e, ts]) => (
+            <div key={e} className="whorow">
+              <span className="big">{e}</span>
+              <span className="teams">{ts.slice().sort((a, b) => a - b).map(t => <span key={t} className={t === me ? 'me2' : ''}>{who(t)}</span>)}</span>
+              <button className={ts.includes(me) ? 'ghost danger' : 'ghost'} onClick={() => react(whoMsg, e)}>{ts.includes(me) ? 'Zdejmij' : 'Też'}</button>
+            </div>
+          ))}
+        </Sheet>
+      )}
       {more !== null && (
         <Sheet onClose={() => setMore(null)} title="Reakcja">
           <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { react(more, e); setMore(null) }}>{e}</button>)}</div>

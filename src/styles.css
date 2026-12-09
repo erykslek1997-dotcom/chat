@@ -78,3 +78,8 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .sheetgrid{border:0;background:transparent;max-height:50vh;padding:0}
 .slots{display:flex;gap:6px;justify-content:space-between}
 .slots button{flex:1;background:var(--bg);font-size:26px;padding:8px 0}.slots button.on{outline:2px solid var(--me)}
+.whorow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.whorow .big{font-size:28px;width:40px;text-align:center}
+.whorow .teams{flex:1;display:flex;flex-wrap:wrap;gap:4px}
+.whorow .teams span{background:var(--bg);border-radius:99px;padding:2px 10px;font-size:13px}
+.whorow .teams .me2{background:var(--me)}
