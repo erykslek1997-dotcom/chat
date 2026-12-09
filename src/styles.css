@@ -66,3 +66,6 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .pin{font-size:10px;margin-right:4px}
 .flash .bubble,.ann.flash{outline:2px solid var(--ann);transition:outline .3s}
 .sub{margin:10px 0 2px;font-size:14px}.grow{flex:1}
+.or{text-align:center;margin:4px 0}.small{font-size:13px;text-align:center}
+.draw{background:var(--ann);color:#1a1405;font-weight:600}
+.bigpass{font-size:40px;letter-spacing:.2em;text-align:center;color:var(--ann);background:var(--panel);border-radius:14px;padding:16px;user-select:all}

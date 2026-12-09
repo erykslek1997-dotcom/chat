@@ -41,6 +41,23 @@ export default function App() {
 
 function Login({ onIn, err }: { onIn: (t: number) => void; err: string }) {
   const [p, setP] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(err)
+  const [draw, setDraw] = useState<{ open: boolean; left_count: number } | null>(null)
+  const [got, setGot] = useState<{ n: number; pass: string } | null>(null)
+  useEffect(() => { sb.rpc('draw_state').then(({ data }) => setDraw((data as any)?.[0] || null)) }, [])
+  const doDraw = async () => {
+    if (busy) return; setBusy(true); setMsg('')
+    const { data, error } = await sb.rpc('draw'); setBusy(false)
+    if (error) return setMsg(error.message)
+    setGot((data as any)[0])
+  }
+  if (got) return (
+    <div className="login">
+      <h1>Zespół {got.n}</h1>
+      <p className="muted">Twoje hasło — zapisz je, przyda się, jeśli się wylogujesz albo zmienisz telefon:</p>
+      <code className="bigpass">{got.pass}</code>
+      <button onClick={() => onIn(got.n)}>Wchodzę</button>
+    </div>
+  )
   const go = async (e: React.FormEvent) => {
     e.preventDefault(); if (!p.trim() || busy) return
     setBusy(true); setMsg('')
@@ -57,6 +74,11 @@ function Login({ onIn, err }: { onIn: (t: number) => void; err: string }) {
       <input autoFocus autoCapitalize="characters" autoComplete="off" value={p} onChange={e => setP(e.target.value)} placeholder="Hasło" />
       <button disabled={busy}>{busy ? 'Sprawdzam…' : 'Wejdź'}</button>
       {msg && <p className="err">{msg}</p>}
+      {draw?.open && <>
+        <p className="muted or">albo</p>
+        <button type="button" className="draw" disabled={busy || draw.left_count === 0} onClick={doDraw}>🎲 Wylosuj zespół</button>
+        <p className="muted small">{draw.left_count > 0 ? `Zostało numerów: ${draw.left_count}` : 'Wszystkie numery rozlosowane.'}</p>
+      </>}
     </form>
   )
 }
@@ -252,7 +274,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function Admin({ onClose }: { onClose: () => void }) {
-  const [st, setSt] = useState<{ anon: boolean; teams: number; logged: number } | null>(null)
+  const [st, setSt] = useState<{ anon: boolean; teams: number; logged: number; draw_open: boolean; drawn: number } | null>(null)
   const [pw, setPw] = useState<{ n: number | null; pass: string }[]>([])
   const [show, setShow] = useState(false)
   const [count, setCount] = useState(8)
@@ -279,6 +301,14 @@ function Admin({ onClose }: { onClose: () => void }) {
         </div>
         <label className="check"><input type="checkbox" checked={!!st?.anon} onChange={e => call('admin_set_anon', { p_anon: e.target.checked })} />
           Gram z wami (nie pokazuj mi, które hasło jest czyje)</label>
+      </section>
+
+      <section>
+        <h3>Losowanie</h3>
+        <p className="muted">Gracze sami losują numer na stronie logowania. Każdy numer tylko raz, nikt nie wie, kto co ma. Rozlosowane: {st?.drawn ?? '…'} / {st?.teams ?? '…'}</p>
+        <label className="check"><input type="checkbox" checked={!!st?.draw_open} onChange={e => call('admin_set_draw', { p_open: e.target.checked })} />
+          Losowanie otwarte</label>
+        <p className="muted">Zamknij je, gdy wszyscy już mają numer. „Nowe hasła” zaczyna losowanie od nowa.</p>
       </section>
 
       <section>
