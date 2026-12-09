@@ -208,7 +208,7 @@ language plpgsql security definer set search_path = public as $$
 declare i int;
 begin
   perform public.need_admin();
-  update teams set pass = 'x' || n, user_id = null;
+  update teams set pass = 'x' || n, user_id = null where true;
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
 end $$;
 
@@ -382,7 +382,7 @@ language plpgsql security definer set search_path = public as $$
 declare i int;
 begin
   perform public.need_admin();
-  update teams set pass = 'x' || n, user_id = null, drawn = false;
+  update teams set pass = 'x' || n, user_id = null, drawn = false where true;
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
 end $$;
 
