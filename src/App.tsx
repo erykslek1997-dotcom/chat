@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 
-type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; image?: string | null }
+type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
 const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
@@ -203,7 +203,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       <span className="sep" />
       <button title="Odpowiedz" onClick={() => { setReply(m); setPick(null); inRef.current?.focus() }}>↩︎</button>
       <button title={myPins.includes(m.id) ? 'Odepnij u mnie' : 'Przypnij dla mnie'} className={myPins.includes(m.id) ? 'on' : ''} onClick={() => { toggleMyPin(m.id); setPick(null) }}>🔖</button>
-      {admin && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('admin_pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) alert(error.message) }}>📌</button>}
+      {(!m.pinned || admin || m.pinned_by === me) && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) alert(error.message) }}>📌</button>}
     </div>
   )
   const [view, setView] = useState('')
@@ -280,8 +280,12 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       {sheet === 'pins' && (
         <Sheet onClose={() => setSheet('')} title="Przypięte">
           <h3 className="sub">📌 Dla wszystkich</h3>
-          {pinnedAll.length === 0 && <p className="muted">Admin nic nie przypiął.</p>}
-          {pinnedAll.map(m => <button key={m.id} className="item" onClick={() => jump(m.id)}><span><small>{who(m.team)} · {hhmm(m.created_at)}</small>{short(m.body)}</span></button>)}
+          {pinnedAll.length === 0 && <p className="muted">Nic nie jest przypięte. Stuknij w wiadomość i wybierz 📌.</p>}
+          {pinnedAll.map(m => (
+            <div key={m.id} className="line between">
+              <button className="item grow" onClick={() => jump(m.id)}><span><small>{who(m.team)} · {hhmm(m.created_at)}{m.pinned_by != null ? ` · przypiął: ${who(m.pinned_by)}` : ''}</small>{short(m.body)}</span></button>
+              {(admin || m.pinned_by === me) && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: false }); if (error) alert(error.message) }}>✕</button>}
+            </div>))}
           <h3 className="sub">🔖 Moje (widzę tylko ja)</h3>
           {myPins.length === 0 && <p className="muted">Stuknij w wiadomość i wybierz 🔖, żeby ją tu zapisać.</p>}
           {myPins.map(id => { const m = byId.get(id); return (

@@ -47,6 +47,7 @@ create table if not exists public.messages (
 alter table public.messages add column if not exists reply_to bigint references public.messages (id) on delete set null;
 alter table public.messages add column if not exists pinned boolean not null default false;
 alter table public.messages add column if not exists image text;
+alter table public.messages add column if not exists pinned_by int;
 -- tekst może być pusty, jeśli jest zdjęcie
 alter table public.messages drop constraint if exists messages_body_check;
 alter table public.messages drop constraint if exists messages_body_or_image;
@@ -70,6 +71,7 @@ drop function if exists public.owner_new_link();
 drop function if exists public.owner_drop_link();
 drop function if exists public.admin_room(text, int[]);
 drop function if exists public.admin_delete_room(uuid);
+drop function if exists public.admin_pin(bigint, boolean);
 
 -- ===== kim jestem =====
 create or replace function public.is_admin() returns boolean
@@ -256,9 +258,22 @@ begin
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
 end $$;
 
-create or replace function public.admin_pin(p_msg bigint, p_pin boolean) returns void
+-- przypinanie dla wszystkich: każdy; odpiąć może ten, kto przypiął, albo admin
+create or replace function public.pin(p_msg bigint, p_pin boolean) returns void
 language plpgsql security definer set search_path = public as $$
-begin perform public.need_admin(); update messages set pinned = p_pin where id = p_msg; end $$;
+declare t int; m messages;
+begin
+  if public.is_admin() then t := 0; else t := public.my_team(); end if;
+  if t is null then raise exception 'brak dostępu'; end if;
+  select * into m from messages where id = p_msg;
+  if m.id is null then raise exception 'nie ma takiej wiadomości'; end if;
+  if p_pin then
+    update messages set pinned = true, pinned_by = t where id = p_msg;
+  else
+    if t <> 0 and m.pinned_by is distinct from t then raise exception 'Odpiąć może tylko ten, kto przypiął, albo admin.'; end if;
+    update messages set pinned = false, pinned_by = null where id = p_msg;
+  end if;
+end $$;
 
 -- koniec gry: znikają wiadomości i reakcje, nowe hasła, wszyscy wylogowani
 create or replace function public.admin_wipe() returns void
@@ -277,7 +292,7 @@ grant execute on function
   public.login(text), public.logout(), public.team_count(), public.draw_state(), public.draw(),
   public.send(uuid, text, boolean, bigint, text), public.react(bigint, text),
   public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
-  public.admin_set_teams(int), public.admin_new_passwords(), public.admin_pin(bigint, boolean), public.admin_wipe()
+  public.admin_set_teams(int), public.admin_new_passwords(), public.pin(bigint, boolean), public.admin_wipe()
 to authenticated;
 grant select on public.rooms, public.messages, public.reactions to authenticated;
 
