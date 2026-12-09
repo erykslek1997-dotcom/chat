@@ -16,6 +16,15 @@ async function shrink(f: File): Promise<Blob> {
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
   return await new Promise(r => c.toBlob(b => r(b || f), 'image/jpeg', 0.8))
 }
+const icon = (dot: boolean) => 'data:image/svg+xml,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M10 8h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H26l-12 10v-10h-4a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8z" fill="#3b6cf6"/>` +
+  (dot ? `<circle cx="50" cy="14" r="13" fill="#ef5b5b" stroke="#0f1115" stroke-width="3"/>` : '') + `</svg>`)
+const setIcon = (dot: boolean) => {
+  let l = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l) }
+  l.href = icon(dot)
+}
+setIcon(false)
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
@@ -164,6 +173,32 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   }, [])
 
   useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
+
+  // nowe wiadomości, gdy karta jest w tle: tytuł miga, ikonka z kropką
+  const [away, setAway] = useState(0)
+  const lastSeen = useRef(0)
+  useEffect(() => {
+    const last = msgs[msgs.length - 1]
+    if (!last) return
+    const bg = document.hidden || !document.hasFocus()
+    if (!bg) { lastSeen.current = last.id; return }
+    if (!lastSeen.current) { lastSeen.current = last.id; return }
+    setAway(msgs.filter(m => m.id > lastSeen.current && m.team !== me).length)
+  }, [msgs])
+  useEffect(() => {
+    const back = () => { if (!document.hidden && document.hasFocus()) { setAway(0); const l = msgs[msgs.length - 1]; if (l) lastSeen.current = l.id } }
+    window.addEventListener('focus', back); document.addEventListener('visibilitychange', back)
+    return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back) }
+  }, [msgs])
+  useEffect(() => {
+    setIcon(away > 0)
+    if (!away) { document.title = 'Czat'; return }
+    let on = true
+    const label = `(${away}) ${away === 1 ? 'Nowa wiadomość' : 'Nowe wiadomości'}`
+    document.title = label
+    const iv = setInterval(() => { on = !on; document.title = on ? label : 'Czat' }, 1200)
+    return () => clearInterval(iv)
+  }, [away])
 
   const send = async (body: string, isAnn: boolean, rep: number | null, key = String(Date.now() + Math.random()), file?: Blob, preview?: string) => {
     setOut(o => [...o.filter(x => x.key !== key), { key, body, ann: isAnn, reply: rep, file, preview }])
