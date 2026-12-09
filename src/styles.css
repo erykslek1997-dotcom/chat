@@ -45,3 +45,13 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .pw div{display:flex;justify-content:space-between;background:var(--bg);padding:8px 10px;border-radius:10px}
 .pw code{font-size:16px;letter-spacing:.12em;color:var(--ann)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{background:var(--bg);width:42px;padding:8px 0}.chips button.on{background:var(--me)}
+.reacs{display:flex;flex-wrap:wrap;gap:4px;margin:2px 4px 4px}
+.reacs button{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:14px;display:flex;gap:4px;align-items:center}
+.reacs button.on{border-color:var(--me);background:#1d2a4d}.reacs small{font-size:11px;color:var(--muted)}
+.quick{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:3px;margin:4px 0}
+.quick button{background:transparent;font-size:22px;padding:4px 6px;border-radius:99px}
+.pending .bubble{opacity:.6}.retry{color:var(--danger);font-size:13px}
+.emoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:2px;padding:8px 10px;border-top:1px solid var(--line);max-height:200px;overflow-y:auto;background:var(--panel)}
+.emoji button{background:transparent;font-size:24px;padding:6px 0}
+.annbtn.on2{background:var(--line)!important}
+.bubble{cursor:pointer;user-select:text}

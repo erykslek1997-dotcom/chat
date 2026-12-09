@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 
-type Room = { id: string; name: string; members: number[] | null; created_at: string }
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
-const SEEN = 'czat.seen.v1'
-const readSeen = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}') } catch { return {} } }
 
 export default function App() {
   const [ready, setReady] = useState(false)
@@ -64,112 +61,135 @@ function Login({ onIn, err }: { onIn: (t: number) => void; err: string }) {
   )
 }
 
+const EMOJI = ['😂','🤣','😅','😊','😍','😘','😎','🤔','🙄','😏','😬','😱','😭','😡','🤯','🥳','🤫','🤐','😴','🤡','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','🤝','✌️','🤞','🖕','❤️','💔','🔥','💯','✅','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+const QUICK = ['👍','😂','❤️','😮','😡','👀']
+type Reac = { message_id: number; team: number; emoji: string }
+type Out = { key: string; body: string; ann: boolean; failed?: boolean }
+
 function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked: () => void }) {
   const admin = me === 0
-  const [rooms, setRooms] = useState<Room[]>([])
+  const [roomId, setRoomId] = useState('')
   const [msgs, setMsgs] = useState<Msg[]>([])
-  const [roomId, setRoomId] = useState<string>('')
-  const [sheet, setSheet] = useState<'' | 'rooms' | 'admin'>('')
+  const [reacs, setReacs] = useState<Reac[]>([])
+  const [out, setOut] = useState<Out[]>([])
+  const [sheet, setSheet] = useState<'' | 'menu' | 'admin'>('')
   const [text, setText] = useState(''); const [ann, setAnn] = useState(false)
-  const [seen, setSeen] = useState(readSeen)
-  const endRef = useRef<HTMLDivElement>(null)
+  const [emo, setEmo] = useState(false); const [pick, setPick] = useState<number | null>(null)
+  const endRef = useRef<HTMLDivElement>(null); const inRef = useRef<HTMLInputElement>(null)
+  const atEnd = useRef(true)
 
-  const loadRooms = async () => {
-    const { data } = await sb.from('rooms').select('*').order('created_at')
-    const rs = (data || []) as Room[]
-    setRooms(rs)
-    setRoomId(id => (rs.some(r => r.id === id) ? id : rs[0]?.id || ''))
+  const add = (list: Msg[]) => setMsgs(m => {
+    const byId = new Map(m.map(x => [x.id, x])); list.forEach(x => byId.set(x.id, x))
+    return [...byId.values()].sort((x, y) => x.id - y.id)
+  })
+  const loadAll = async () => {
+    const { data: r } = await sb.from('rooms').select('id').is('members', null).limit(1)
+    if (r?.[0]) setRoomId(r[0].id)
+    const { data } = await sb.from('messages').select('*').order('id', { ascending: false }).limit(500)
+    const list = ((data || []) as Msg[]).reverse(); setMsgs(list)
+    loadReacs()
   }
-  const loadMsgs = async () => {
-    const { data } = await sb.from('messages').select('*').order('id', { ascending: false }).limit(1000)
-    setMsgs(((data || []) as Msg[]).reverse())
+  const loadReacs = async () => {
+    const { data } = await sb.from('reactions').select('*'); setReacs((data || []) as Reac[])
   }
 
   useEffect(() => {
-    loadRooms(); loadMsgs()
+    loadAll()
+    let t: number | undefined
     const ch: RealtimeChannel = sb.channel('all')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => setMsgs(m => m.some(x => x.id === (p.new as Msg).id) ? m : [...m, p.new as Msg]))
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadMsgs())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => { loadRooms(); loadMsgs() })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
       .subscribe()
-    // co jakiś czas: czy nadal jestem zalogowany (np. admin zmienił hasła)
     const iv = setInterval(async () => {
-      const [{ data: a }, { data: t }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('my_team')])
-      if (admin ? !a : t !== me) onKicked()
-      else { loadRooms(); loadMsgs() }
-    }, 20000)
-    const vis = () => { if (!document.hidden) { loadRooms(); loadMsgs() } }
+      const [{ data: a }, { data: tm }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('my_team')])
+      if (admin ? !a : tm !== me) onKicked()
+    }, 30000)
+    const vis = () => { if (!document.hidden) loadAll() }
     document.addEventListener('visibilitychange', vis)
     return () => { sb.removeChannel(ch); clearInterval(iv); document.removeEventListener('visibilitychange', vis) }
   }, [])
 
-  const room = rooms.find(r => r.id === roomId)
-  const inRoom = useMemo(() => msgs.filter(m => m.room_id === roomId), [msgs, roomId])
-  const unread = (r: Room) => msgs.filter(m => m.room_id === r.id && m.id > (seen[r.id] || 0) && m.team !== me).length
-  const totalUnread = rooms.filter(r => r.id !== roomId).reduce((s, r) => s + unread(r), 0)
+  useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
 
-  useEffect(() => {
-    const last = inRoom[inRoom.length - 1]
-    if (last && (seen[roomId] || 0) < last.id) {
-      const n = { ...seen, [roomId]: last.id }; setSeen(n); localStorage.setItem(SEEN, JSON.stringify(n))
-    }
-    endRef.current?.scrollIntoView({ block: 'end' })
-  }, [inRoom.length, roomId])
-
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault(); const b = text.trim(); if (!b || !roomId) return
-    setText('')
-    const { error } = await sb.rpc('send', { p_room: roomId, p_body: b, p_ann: admin && ann })
-    if (error) { alert(error.message); setText(b) } else setAnn(false)
+  const send = async (body: string, isAnn: boolean, key = String(Date.now() + Math.random())) => {
+    setOut(o => [...o.filter(x => x.key !== key), { key, body, ann: isAnn }])
+    atEnd.current = true
+    const { data, error } = await sb.rpc('send', { p_room: roomId, p_body: body, p_ann: isAnn })
+    if (error) return setOut(o => o.map(x => x.key === key ? { ...x, failed: true } : x))
+    if (data) add([data as Msg])
+    setOut(o => o.filter(x => x.key !== key))
   }
-
-  const membersLabel = (r: Room) => r.members === null ? 'wszyscy' : r.members.map(n => n).join(', ')
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault(); const b = text.trim(); if (!b || !roomId) return
+    setText(''); setEmo(false); send(b, admin && ann); setAnn(false)
+  }
+  const react = async (id: number, emoji: string) => {
+    setPick(null)
+    // od razu na ekranie, serwer potwierdzi
+    setReacs(r => r.some(x => x.message_id === id && x.team === me && x.emoji === emoji)
+      ? r.filter(x => !(x.message_id === id && x.team === me && x.emoji === emoji))
+      : [...r, { message_id: id, team: me, emoji }])
+    const { error } = await sb.rpc('react', { p_msg: id, p_emoji: emoji }); if (error) loadReacs()
+  }
+  const reacFor = (id: number) => {
+    const g = new Map<string, number[]>()
+    reacs.filter(r => r.message_id === id).forEach(r => g.set(r.emoji, [...(g.get(r.emoji) || []), r.team]))
+    return [...g.entries()]
+  }
+  const insertEmoji = (e: string) => { setText(t => (t + e).slice(0, 500)); inRef.current?.focus() }
 
   return (
     <div className="app">
       <header>
-        <button className="ghost" onClick={() => setSheet('rooms')}>
-          ☰{totalUnread > 0 && <span className="dot">{totalUnread}</span>}
-        </button>
-        <div className="title"><b>{room?.name || '—'}</b><small>{room ? (room.members ? 'zespoły ' + membersLabel(room) : 'wszyscy') : ''}</small></div>
+        <div className="title"><b>Czat</b></div>
         <span className="me">{who(me)}</span>
+        <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
 
-      <main>
-        {inRoom.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
-        {inRoom.map((m, i) => {
-          const mine = m.team === me; const prev = inRoom[i - 1]
+      <main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
+        {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
+        {msgs.map((m, i) => {
+          const mine = m.team === me; const prev = msgs[i - 1]
           const showName = !mine && (!prev || prev.team !== m.team || prev.ann)
-          if (m.ann) return <div key={m.id} className="ann"><small>Ogłoszenie · {hhmm(m.created_at)}</small>{m.body}</div>
+          const rs = reacFor(m.id)
+          const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
+            <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); react(m.id, e) }}>{e}{ts.length > 1 && <small>{ts.length}</small>}</button>
+          ))}</div>
+          const picker = pick === m.id && <div className="quick" onClick={ev => ev.stopPropagation()}>{QUICK.map(e => <button key={e} onClick={() => react(m.id, e)}>{e}</button>)}</div>
+          if (m.ann) return <div key={m.id} className="ann" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)}</small>{m.body}{picker}{reactBar}</div>
           return (
             <div key={m.id} className={'row ' + (mine ? 'mine' : '')}>
               {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
-              <div className="bubble">{m.body}<time>{hhmm(m.created_at)}</time></div>
+              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{m.body}<time>{hhmm(m.created_at)}</time></div>
+              {picker}{reactBar}
             </div>
           )
         })}
+        {out.map(o => (
+          <div key={o.key} className="row mine pending">
+            <div className="bubble">{o.body}<time>{o.failed ? '!' : '…'}</time></div>
+            {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.key)}>Nie wysłano — ponów</button>}
+          </div>
+        ))}
         <div ref={endRef} />
       </main>
 
-      <form className="compose" onSubmit={send}>
+      {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}>{e}</button>)}</div>}
+      <form className="compose" onSubmit={submit}>
         {admin && <button type="button" className={'annbtn' + (ann ? ' on' : '')} onClick={() => setAnn(a => !a)} title="Ogłoszenie">📣</button>}
-        <input value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder={ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
+        <button type="button" className={'annbtn' + (emo ? ' on2' : '')} onClick={() => setEmo(v => !v)} aria-label="Emotki">🙂</button>
+        <input ref={inRef} value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder={ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
         <button disabled={!text.trim()}>➤</button>
       </form>
 
-      {sheet === 'rooms' && (
-        <Sheet onClose={() => setSheet('')} title="Pokoje">
-          {rooms.map(r => (
-            <button key={r.id} className={'item' + (r.id === roomId ? ' sel' : '')} onClick={() => { setRoomId(r.id); setSheet('') }}>
-              <span><b>{r.name}</b><small>{r.members ? 'zespoły ' + membersLabel(r) : 'wszyscy'}</small></span>
-              {unread(r) > 0 && r.id !== roomId && <span className="dot">{unread(r)}</span>}
-            </button>
-          ))}
+      {sheet === 'menu' && (
+        <Sheet onClose={() => setSheet('')} title="Menu">
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
         </Sheet>
       )}
-      {sheet === 'admin' && <Admin rooms={rooms} onClose={() => setSheet('')} />}
+      {sheet === 'admin' && <Admin onClose={() => setSheet('')} />}
     </div>
   )
 }
@@ -185,12 +205,11 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
+function Admin({ onClose }: { onClose: () => void }) {
   const [st, setSt] = useState<{ anon: boolean; teams: number; logged: number } | null>(null)
   const [pw, setPw] = useState<{ n: number | null; pass: string }[]>([])
   const [show, setShow] = useState(false)
   const [count, setCount] = useState(8)
-  const [name, setName] = useState(''); const [pick, setPick] = useState<number[]>([])
   const load = async () => {
     const [{ data: s }, { data: p }] = await Promise.all([sb.rpc('admin_state'), sb.rpc('admin_passwords')])
     const s0 = (s as any[])?.[0]; if (s0) { setSt(s0); setCount(s0.teams) }
@@ -201,7 +220,6 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
     if (ask && !confirm(ask)) return
     const { error } = await sb.rpc(fn, args); if (error) alert(error.message); await load()
   }
-  const teams = Array.from({ length: st?.teams || 0 }, (_, i) => i + 1)
 
   return (
     <Sheet title="Panel admina" onClose={onClose}>
@@ -226,21 +244,8 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
       </section>
 
       <section>
-        <h3>Nowy pokój</h3>
-        <input value={name} maxLength={40} onChange={e => setName(e.target.value)} placeholder="Nazwa pokoju" />
-        <div className="chips">{teams.map(n => (
-          <button key={n} className={pick.includes(n) ? 'on' : ''} onClick={() => setPick(p => p.includes(n) ? p.filter(x => x !== n) : [...p, n].sort((a, b) => a - b))}>{n}</button>
-        ))}</div>
-        <button disabled={!name.trim() || pick.length === 0} onClick={async () => { await call('admin_room', { p_name: name, p_members: pick }); setName(''); setPick([]) }}>Utwórz</button>
-        {rooms.filter(r => r.members).map(r => (
-          <div key={r.id} className="line between"><span>{r.name} <small className="muted">({r.members!.join(', ')})</small></span>
-            <button className="ghost danger" onClick={() => call('admin_delete_room', { p_room: r.id }, `Usunąć pokój „${r.name}” razem z wiadomościami?`)}>Usuń</button></div>
-        ))}
-      </section>
-
-      <section>
         <h3>Koniec gry</h3>
-        <p className="muted">Kasuje wszystkie wiadomości i pokoje (poza „Wszyscy”), daje nowe hasła i wylogowuje wszystkich.</p>
+        <p className="muted">Kasuje wszystkie wiadomości i reakcje, daje nowe hasła i wylogowuje wszystkich.</p>
         <button className="danger" onClick={() => call('admin_wipe', undefined, 'Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')}>Wyczyść wszystko</button>
       </section>
     </Sheet>
