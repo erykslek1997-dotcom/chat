@@ -34,16 +34,17 @@ export default function App() {
   }, [])
 
   if (!ready) return <div className="center muted">Łączenie…</div>
-  if (!me) return <Login onIn={t => setMe({ team: t })} err={err} />
+  const adminPage = /\/admin\/?$/.test(location.pathname)
+  if (!me) return <Login onIn={t => setMe({ team: t })} err={err} admin={adminPage} />
   if (me.team === -1) return <Owner onOut={async () => { await sb.rpc('logout'); setMe(null) }} />
   return <Chat me={me.team} onOut={async () => { await sb.rpc('logout'); setMe(null) }} onKicked={() => setMe(null)} />
 }
 
-function Login({ onIn, err }: { onIn: (t: number) => void; err: string }) {
+function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; admin: boolean }) {
   const [p, setP] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(err)
   const [draw, setDraw] = useState<{ open: boolean; left_count: number } | null>(null)
   const [got, setGot] = useState<{ n: number; pass: string } | null>(null)
-  useEffect(() => { sb.rpc('draw_state').then(({ data }) => setDraw((data as any)?.[0] || null)) }, [])
+  useEffect(() => { if (!admin) sb.rpc('draw_state').then(({ data }) => setDraw((data as any)?.[0] || null)) }, [])
   const doDraw = async () => {
     if (busy) return; setBusy(true); setMsg('')
     const { data, error } = await sb.rpc('draw'); setBusy(false)
@@ -64,14 +65,14 @@ function Login({ onIn, err }: { onIn: (t: number) => void; err: string }) {
     const { data, error } = await sb.rpc('login', { p_pass: p.trim() })
     setBusy(false)
     if (error) return setMsg(error.message)
-    if (data === null) return setMsg('Złe hasło.')
+    if (data === null || (admin && data !== 0)) return setMsg('Złe hasło.')
     onIn(data as number)
   }
   return (
     <form className="login" onSubmit={go}>
-      <h1>Czat</h1>
-      <p className="muted">Wpisz hasło od admina.</p>
-      <input autoFocus autoCapitalize="characters" autoComplete="off" value={p} onChange={e => setP(e.target.value)} placeholder="Hasło" />
+      <h1>{admin ? 'Admin' : 'Czat'}</h1>
+      <p className="muted">{admin ? 'Wpisz hasło admina.' : 'Wpisz hasło od admina.'}</p>
+      <input autoFocus autoCapitalize={admin ? 'off' : 'characters'} type={admin ? 'password' : 'text'} className={admin ? 'plain' : ''} autoComplete="off" value={p} onChange={e => setP(e.target.value)} placeholder="Hasło" />
       <button disabled={busy}>{busy ? 'Sprawdzam…' : 'Wejdź'}</button>
       {msg && <p className="err">{msg}</p>}
       {draw?.open && <>
