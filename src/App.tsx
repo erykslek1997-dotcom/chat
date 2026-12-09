@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 
-type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string }
+type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
@@ -64,7 +64,7 @@ function Login({ onIn, err }: { onIn: (t: number) => void; err: string }) {
 const EMOJI = ['😂','🤣','😅','😊','😍','😘','😎','🤔','🙄','😏','😬','😱','😭','😡','🤯','🥳','🤫','🤐','😴','🤡','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','🤝','✌️','🤞','🖕','❤️','💔','🔥','💯','✅','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
 const QUICK = ['👍','😂','❤️','😮','😡','👀']
 type Reac = { message_id: number; team: number; emoji: string }
-type Out = { key: string; body: string; ann: boolean; failed?: boolean }
+type Out = { key: string; body: string; ann: boolean; reply: number | null; failed?: boolean }
 
 function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked: () => void }) {
   const admin = me === 0
@@ -72,11 +72,22 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
-  const [sheet, setSheet] = useState<'' | 'menu' | 'admin'>('')
+  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins'>('')
   const [text, setText] = useState(''); const [ann, setAnn] = useState(false)
   const [emo, setEmo] = useState(false); const [pick, setPick] = useState<number | null>(null)
   const endRef = useRef<HTMLDivElement>(null); const inRef = useRef<HTMLInputElement>(null)
   const atEnd = useRef(true)
+  const [reply, setReply] = useState<Msg | null>(null)
+  const MYPINS = 'czat.pins.' + me
+  const [myPins, setMyPins] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(MYPINS) || '[]') } catch { return [] } })
+  const toggleMyPin = (id: number) => setMyPins(p => { const n = p.includes(id) ? p.filter(x => x !== id) : [...p, id]; localStorage.setItem(MYPINS, JSON.stringify(n)); return n })
+  const [flash, setFlash] = useState<number | null>(null)
+  const jump = (id: number) => {
+    setSheet(''); const el = document.getElementById('m' + id)
+    if (!el) return alert('Tej wiadomości już nie ma.')
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setFlash(id); setTimeout(() => setFlash(null), 1400)
+  }
+  const short = (t: string) => t.length > 70 ? t.slice(0, 70) + '…' : t
 
   const add = (list: Msg[]) => setMsgs(m => {
     const byId = new Map(m.map(x => [x.id, x])); list.forEach(x => byId.set(x.id, x))
@@ -98,6 +109,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
     let t: number | undefined
     const ch: RealtimeChannel = sb.channel('all')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
       .subscribe()
@@ -112,17 +124,17 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
 
   useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
 
-  const send = async (body: string, isAnn: boolean, key = String(Date.now() + Math.random())) => {
-    setOut(o => [...o.filter(x => x.key !== key), { key, body, ann: isAnn }])
+  const send = async (body: string, isAnn: boolean, rep: number | null, key = String(Date.now() + Math.random())) => {
+    setOut(o => [...o.filter(x => x.key !== key), { key, body, ann: isAnn, reply: rep }])
     atEnd.current = true
-    const { data, error } = await sb.rpc('send', { p_room: roomId, p_body: body, p_ann: isAnn })
+    const { data, error } = await sb.rpc('send', { p_room: roomId, p_body: body, p_ann: isAnn, p_reply: rep })
     if (error) return setOut(o => o.map(x => x.key === key ? { ...x, failed: true } : x))
     if (data) add([data as Msg])
     setOut(o => o.filter(x => x.key !== key))
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); const b = text.trim(); if (!b || !roomId) return
-    setText(''); setEmo(false); send(b, admin && ann); setAnn(false)
+    setText(''); setEmo(false); send(b, admin && ann, reply?.id ?? null); setAnn(false); setReply(null)
   }
   const react = async (id: number, emoji: string) => {
     setPick(null)
@@ -137,6 +149,21 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
     reacs.filter(r => r.message_id === id).forEach(r => g.set(r.emoji, [...(g.get(r.emoji) || []), r.team]))
     return [...g.entries()]
   }
+  const byId = new Map(msgs.map(m => [m.id, m]))
+  const pinnedAll = msgs.filter(m => m.pinned)
+  const quote = (id?: number | null) => {
+    if (!id) return null; const q = byId.get(id)
+    return <div className="quote" onClick={ev => { ev.stopPropagation(); jump(id) }}><b>{q ? who(q.team) : ''}</b>{q ? short(q.body) : 'wiadomość usunięta'}</div>
+  }
+  const actions = (m: Msg) => (
+    <div className="quick" onClick={ev => ev.stopPropagation()}>
+      {QUICK.map(e => <button key={e} onClick={() => react(m.id, e)}>{e}</button>)}
+      <span className="sep" />
+      <button title="Odpowiedz" onClick={() => { setReply(m); setPick(null); inRef.current?.focus() }}>↩︎</button>
+      <button title={myPins.includes(m.id) ? 'Odepnij u mnie' : 'Przypnij dla mnie'} className={myPins.includes(m.id) ? 'on' : ''} onClick={() => { toggleMyPin(m.id); setPick(null) }}>🔖</button>
+      {admin && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('admin_pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) alert(error.message) }}>📌</button>}
+    </div>
+  )
   const insertEmoji = (e: string) => { setText(t => (t + e).slice(0, 500)); inRef.current?.focus() }
 
   return (
@@ -144,8 +171,11 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       <header>
         <div className="title"><b>Czat</b></div>
         <span className="me">{who(me)}</span>
+        <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
+      {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
+        <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small>{short(pinnedAll[pinnedAll.length - 1].body)}</span></button>}
 
       <main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
@@ -156,25 +186,27 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
             <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); react(m.id, e) }}>{e}{ts.length > 1 && <small>{ts.length}</small>}</button>
           ))}</div>
-          const picker = pick === m.id && <div className="quick" onClick={ev => ev.stopPropagation()}>{QUICK.map(e => <button key={e} onClick={() => react(m.id, e)}>{e}</button>)}</div>
-          if (m.ann) return <div key={m.id} className="ann" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)}</small>{m.body}{picker}{reactBar}</div>
+          const picker = pick === m.id && actions(m)
+          const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
+          if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.body}{picker}{reactBar}</div>
           return (
-            <div key={m.id} className={'row ' + (mine ? 'mine' : '')}>
+            <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (flash === m.id ? ' flash' : '')}>
               {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
-              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{m.body}<time>{hhmm(m.created_at)}</time></div>
+              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{quote(m.reply_to)}{m.body}<time>{marks}{hhmm(m.created_at)}</time></div>
               {picker}{reactBar}
             </div>
           )
         })}
         {out.map(o => (
           <div key={o.key} className="row mine pending">
-            <div className="bubble">{o.body}<time>{o.failed ? '!' : '…'}</time></div>
-            {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.key)}>Nie wysłano — ponów</button>}
+            <div className="bubble">{quote(o.reply)}{o.body}<time>{o.failed ? '!' : '…'}</time></div>
+            {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.reply, o.key)}>Nie wysłano — ponów</button>}
           </div>
         ))}
         <div ref={endRef} />
       </main>
 
+      {reply && <div className="replying"><div><small>Odpowiedź do: {who(reply.team)}</small>{short(reply.body)}</div><button className="ghost" onClick={() => setReply(null)}>✕</button></div>}
       {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}>{e}</button>)}</div>}
       <form className="compose" onSubmit={submit}>
         {admin && <button type="button" className={'annbtn' + (ann ? ' on' : '')} onClick={() => setAnn(a => !a)} title="Ogłoszenie">📣</button>}
@@ -187,6 +219,20 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         <Sheet onClose={() => setSheet('')} title="Menu">
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
+        </Sheet>
+      )}
+      {sheet === 'pins' && (
+        <Sheet onClose={() => setSheet('')} title="Przypięte">
+          <h3 className="sub">📌 Dla wszystkich</h3>
+          {pinnedAll.length === 0 && <p className="muted">Admin nic nie przypiął.</p>}
+          {pinnedAll.map(m => <button key={m.id} className="item" onClick={() => jump(m.id)}><span><small>{who(m.team)} · {hhmm(m.created_at)}</small>{short(m.body)}</span></button>)}
+          <h3 className="sub">🔖 Moje (widzę tylko ja)</h3>
+          {myPins.length === 0 && <p className="muted">Stuknij w wiadomość i wybierz 🔖, żeby ją tu zapisać.</p>}
+          {myPins.map(id => { const m = byId.get(id); return (
+            <div key={id} className="line between">
+              <button className="item grow" onClick={() => jump(id)}><span><small>{m ? who(m.team) + ' · ' + hhmm(m.created_at) : ''}</small>{m ? short(m.body) : 'wiadomość usunięta'}</span></button>
+              <button className="ghost danger" onClick={() => toggleMyPin(id)}>✕</button>
+            </div>) })}
         </Sheet>
       )}
       {sheet === 'admin' && <Admin onClose={() => setSheet('')} />}

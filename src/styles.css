@@ -55,3 +55,14 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .emoji button{background:transparent;font-size:24px;padding:6px 0}
 .annbtn.on2{background:var(--line)!important}
 .bubble{cursor:pointer;user-select:text}
+.quick .sep{width:1px;background:var(--line);margin:4px 2px}
+.quick button.on{background:var(--line)}
+.quote{border-left:3px solid currentColor;opacity:.75;font-size:13px;padding:2px 8px;margin:0 0 4px;border-radius:4px;background:#0003}
+.quote b{display:block;font-size:12px}
+.replying{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:14px}
+.replying div{flex:1;border-left:3px solid var(--me);padding-left:8px;min-width:0}.replying small{display:block;color:var(--muted);font-size:12px}
+.pinbar{display:flex;gap:10px;align-items:center;text-align:left;background:var(--panel);border-radius:0;border-bottom:1px solid var(--line);padding:8px 14px;font-size:14px}
+.pinbar small{display:block;color:var(--ann);font-size:11px;font-weight:600}
+.pin{font-size:10px;margin-right:4px}
+.flash .bubble,.ann.flash{outline:2px solid var(--ann);transition:outline .3s}
+.sub{margin:10px 0 2px;font-size:14px}.grow{flex:1}
