@@ -4,7 +4,7 @@ import { sb } from './supabase'
 
 type Room = { id: string; name: string; members: number[] | null; created_at: string }
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string }
-type Me = { team: number } | null // 0 = admin
+type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
@@ -30,14 +30,15 @@ export default function App() {
         if (r === 0) { setMe({ team: 0 }); setReady(true); return }
         setErr('Ten link admina już nie działa.')
       }
-      const [{ data: adm }, { data: t }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('my_team')])
-      if (adm) setMe({ team: 0 }); else if (typeof t === 'number') setMe({ team: t })
+      const [{ data: own }, { data: adm }, { data: t }] = await Promise.all([sb.rpc('is_owner'), sb.rpc('is_admin'), sb.rpc('my_team')])
+      if (own) setMe({ team: -1 }); else if (adm) setMe({ team: 0 }); else if (typeof t === 'number') setMe({ team: t })
       setReady(true)
     })()
   }, [])
 
   if (!ready) return <div className="center muted">Łączenie…</div>
   if (!me) return <Login onIn={t => setMe({ team: t })} err={err} />
+  if (me.team === -1) return <Owner onOut={async () => { await sb.rpc('logout'); setMe(null) }} />
   return <Chat me={me.team} onOut={async () => { await sb.rpc('logout'); setMe(null) }} onKicked={() => setMe(null)} />
 }
 
@@ -190,14 +191,6 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
   const [show, setShow] = useState(false)
   const [count, setCount] = useState(8)
   const [name, setName] = useState(''); const [pick, setPick] = useState<number[]>([])
-  const [owner, setOwner] = useState(false); const [link, setLink] = useState('')
-  useEffect(() => { sb.rpc('is_owner').then(({ data }) => setOwner(!!data)) }, [])
-  const newLink = async () => {
-    if (!confirm('Nowy link admina? Poprzedni przestanie działać.')) return
-    const { data, error } = await sb.rpc('owner_new_link'); if (error) return alert(error.message)
-    const url = location.origin + location.pathname + '#admin=' + data
-    setLink(url); try { await navigator.clipboard.writeText(url) } catch {}
-  }
   const load = async () => {
     const [{ data: s }, { data: p }] = await Promise.all([sb.rpc('admin_state'), sb.rpc('admin_passwords')])
     const s0 = (s as any[])?.[0]; if (s0) { setSt(s0); setCount(s0.teams) }
@@ -212,13 +205,6 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
 
   return (
     <Sheet title="Panel admina" onClose={onClose}>
-      {owner && <section>
-        <h3>Link admina</h3>
-        <p className="muted">Kto otworzy ten link, dostaje panel admina. Nowy link unieważnia poprzedni.</p>
-        <button onClick={newLink}>Wygeneruj link admina</button>
-        {link && <><input readOnly value={link} onFocus={e => e.target.select()} /><p className="muted">Skopiowano. Wyślij go adminowi gry.</p></>}
-        <button className="ghost danger" onClick={() => call('owner_drop_link', undefined, 'Wyłączyć link admina? Osoba z linkiem straci dostęp.')}>Wyłącz link</button>
-      </section>}
 
       <section>
         <h3>Zespoły</h3>
@@ -258,5 +244,29 @@ function Admin({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
         <button className="danger" onClick={() => call('admin_wipe', undefined, 'Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')}>Wyczyść wszystko</button>
       </section>
     </Sheet>
+  )
+}
+
+function Owner({ onOut }: { onOut: () => void }) {
+  const [link, setLink] = useState('')
+  const newLink = async () => {
+    if (!confirm('Nowy link admina? Poprzedni przestanie działać.')) return
+    const { data, error } = await sb.rpc('owner_new_link'); if (error) return alert(error.message)
+    const url = location.origin + location.pathname + '#admin=' + data
+    setLink(url); try { await navigator.clipboard.writeText(url) } catch {}
+  }
+  const drop = async () => {
+    if (!confirm('Wyłączyć link admina? Osoba z linkiem straci dostęp.')) return
+    const { error } = await sb.rpc('owner_drop_link'); if (error) alert(error.message); else setLink('')
+  }
+  return (
+    <div className="login">
+      <h1>Link admina</h1>
+      <p className="muted">Kto otworzy ten link, prowadzi grę: zespoły, hasła, pokoje, ogłoszenia. Ty nie widzisz czatu ani haseł. Nowy link unieważnia poprzedni.</p>
+      <button onClick={newLink}>Wygeneruj link admina</button>
+      {link && <><input readOnly value={link} onFocus={e => e.target.select()} style={{ fontSize: 14, letterSpacing: 0, textTransform: 'none', textAlign: 'left' }} /><p className="muted">Skopiowano. Wyślij go adminowi gry.</p></>}
+      <button className="ghost danger" onClick={drop}>Wyłącz link</button>
+      <button className="ghost" onClick={onOut}>Wyloguj</button>
+    </div>
   )
 }

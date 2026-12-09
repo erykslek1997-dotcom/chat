@@ -26,6 +26,12 @@ create table if not exists public.admins (
 );
 alter table public.admins add column if not exists via_link boolean not null default false;
 
+-- właściciel: tylko generuje link admina, nic nie widzi
+create table if not exists public.owners (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table public.owners enable row level security;
+
 -- pokoje: members = null to pokój dla wszystkich
 create table if not exists public.rooms (
   id uuid primary key default gen_random_uuid(),
@@ -84,7 +90,7 @@ begin
   return s;
 end $$;
 
--- logowanie hasłem: admin albo zespół. Zwraca 0 dla admina, numer zespołu, albo null.
+-- logowanie hasłem: admin albo zespół. Zwraca -1 dla właściciela, 0 dla admina, numer zespołu, albo null.
 -- Jeden zespół = jedno urządzenie: nowe logowanie przejmuje zespół.
 create or replace function public.login(p_pass text) returns int
 language plpgsql security definer set search_path = public, extensions as $$
@@ -94,8 +100,9 @@ begin
   perform pg_sleep(0.3); -- spowalnia zgadywanie
   select admin_hash, link_hash into h, l from config where id = 1;
   if h is not null and crypt(p_pass, h) = h then
-    insert into admins (user_id) values (uid) on conflict (user_id) do update set via_link = false;
-    return 0;
+    update teams set user_id = null where user_id = uid;
+    insert into owners (user_id) values (uid) on conflict do nothing;
+    return -1;
   end if;
   if l is not null and crypt(p_pass, l) = l then
     insert into admins (user_id, via_link) values (uid, true) on conflict do nothing;
@@ -112,6 +119,7 @@ create or replace function public.logout() returns void
 language sql security definer set search_path = public as $$
   update teams set user_id = null where user_id = auth.uid();
   delete from admins where user_id = auth.uid();
+  delete from owners where user_id = auth.uid();
 $$;
 
 -- wiadomość: podpis bierze się z serwera, nie z telefonu
@@ -138,7 +146,7 @@ begin if not public.is_admin() then raise exception 'tylko admin'; end if; end $
 -- właściciel = zalogowany hasłem z SQL (nie z linku)
 create or replace function public.is_owner() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from admins where user_id = auth.uid() and not via_link)
+  select exists (select 1 from owners where user_id = auth.uid())
 $$;
 
 -- nowy link admina: stary przestaje działać, osoby z poprzedniego linku tracą dostęp
