@@ -330,6 +330,75 @@ create policy photos_list on storage.objects for select to authenticated
   using (bucket_id = 'photos' and public.is_admin());
 
 -- ===== start =====
+-- ===== zabezpieczenia =====
+-- nieudane logowania: limit na sesję i na adres IP
+create table if not exists public.login_fails (
+  key text not null,
+  at timestamptz not null default now()
+);
+create index if not exists login_fails_key on public.login_fails (key, at);
+alter table public.login_fails enable row level security;
+
+create or replace function public.client_ip() returns text
+language sql stable as $$
+  select nullif(trim(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1)), '')
+$$;
+
+create or replace function public.login(p_pass text) returns int
+language plpgsql security definer set search_path = public, extensions as $$
+declare uid uuid := auth.uid(); v int; h text; ip text := public.client_ip();
+begin
+  if uid is null then raise exception 'brak sesji'; end if;
+  delete from login_fails where at < now() - interval '1 hour';
+  if (select count(*) from login_fails where key = 'u:' || uid and at > now() - interval '10 minutes') >= 5
+     or (ip is not null and (select count(*) from login_fails where key = 'ip:' || ip and at > now() - interval '10 minutes') >= 15) then
+    raise exception 'Za dużo nieudanych prób. Spróbuj za kilka minut.';
+  end if;
+  perform pg_sleep(0.3);
+  select admin_hash into h from config where id = 1;
+  if h is not null and crypt(p_pass, h) = h then
+    delete from team_members where user_id = uid;
+    insert into admins (user_id) values (uid) on conflict (user_id) do nothing;
+    return 0;
+  end if;
+  select n into v from teams where pass = upper(trim(p_pass));
+  if v is null then
+    insert into login_fails (key) values ('u:' || uid);
+    if ip is not null then insert into login_fails (key) values ('ip:' || ip); end if;
+    return null;
+  end if;
+  delete from admins where user_id = uid;
+  insert into team_members (user_id, team) values (uid, v) on conflict (user_id) do update set team = excluded.team;
+  update teams set drawn = true where n = v and not drawn;
+  return v;
+end $$;
+
+-- limit wiadomości: najwyżej 8 na 10 sekund od jednego zespołu (admin bez limitu)
+create or replace function public.send_limit() returns trigger language plpgsql as $$
+begin
+  if new.team <> 0 and (select count(*) from public.messages where team = new.team and created_at > now() - interval '10 seconds') >= 8 then
+    raise exception 'Za szybko — poczekaj chwilę.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists messages_limit on public.messages;
+create trigger messages_limit before insert on public.messages for each row execute function public.send_limit();
+
+-- uprawnienia: nikt nie pisze do tabel bezpośrednio; uruchamiać można tylko funkcje z listy
+revoke all on all tables in schema public from anon;
+revoke insert, update, delete, truncate, references, trigger on all tables in schema public from authenticated;
+revoke select on public.config, public.teams, public.admins, public.owners, public.team_members, public.login_fails from authenticated;
+grant select on public.rooms, public.messages, public.reactions to authenticated;
+revoke all on all functions in schema public from public, anon, authenticated;
+grant execute on function
+  public.is_admin(), public.my_team(), public.is_owner(), public.can_see(public.rooms),
+  public.login(text), public.logout(), public.team_count(), public.draw_state(), public.draw(),
+  public.send(uuid, text, boolean, bigint, text), public.react(bigint, text), public.pin(bigint, boolean),
+  public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
+  public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe()
+to authenticated;
+alter default privileges in schema public revoke execute on functions from public, anon;
+
 delete from public.owners where user_id is not null;
 insert into public.rooms (name, members)
   select 'Wszyscy', null where not exists (select 1 from public.rooms where members is null);
