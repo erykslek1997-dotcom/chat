@@ -25,6 +25,13 @@ create table if not exists public.admins (
 );
 alter table public.admins add column if not exists via_link boolean not null default false;
 
+-- urządzenia zespołów: jeden zespół może być zalogowany na kilku telefonach naraz
+create table if not exists public.team_members (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  team int not null references public.teams (n) on delete cascade
+);
+create index if not exists team_members_team on public.team_members (team);
+
 create table if not exists public.owners (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
@@ -80,13 +87,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 create or replace function public.my_team() returns int
 language sql stable security definer set search_path = public as $$
-  select n from teams where user_id = auth.uid()
+  select team from team_members where user_id = auth.uid()
 $$;
 create or replace function public.is_owner() returns boolean
 language sql stable as $$ select false $$;
+-- widzi tylko admin albo ktoś zalogowany hasłem zespołu (sama sesja anonimowa nic nie widzi)
 create or replace function public.can_see(r public.rooms) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.is_admin() or r.members is null or public.my_team() = any (r.members)
+  select public.is_admin() or (public.my_team() is not null and (r.members is null or public.my_team() = any (r.members)))
 $$;
 
 -- ===== odczyt: tylko przez reguły; zapis tylko przez funkcje =====
@@ -94,6 +102,7 @@ alter table public.config enable row level security;
 alter table public.teams enable row level security;
 alter table public.admins enable row level security;
 alter table public.owners enable row level security;
+alter table public.team_members enable row level security;
 alter table public.rooms enable row level security;
 alter table public.messages enable row level security;
 alter table public.reactions enable row level security;
@@ -121,6 +130,7 @@ begin
 end $$;
 
 -- zwraca 0 dla admina, numer zespołu albo null (złe hasło)
+-- zwraca 0 dla admina, numer zespołu albo null (złe hasło)
 create or replace function public.login(p_pass text) returns int
 language plpgsql security definer set search_path = public, extensions as $$
 declare uid uuid := auth.uid(); v int; h text;
@@ -129,29 +139,29 @@ begin
   perform pg_sleep(0.3); -- spowalnia zgadywanie
   select admin_hash into h from config where id = 1;
   if h is not null and crypt(p_pass, h) = h then
-    update teams set user_id = null where user_id = uid;
+    delete from team_members where user_id = uid;
     insert into admins (user_id) values (uid) on conflict (user_id) do nothing;
     return 0;
   end if;
   select n into v from teams where pass = upper(trim(p_pass));
   if v is null then return null; end if;
   delete from admins where user_id = uid;
-  update teams set user_id = null where user_id = uid and n <> v;
-  update teams set user_id = uid where n = v;
+  insert into team_members (user_id, team) values (uid, v) on conflict (user_id) do update set team = excluded.team;
+  update teams set drawn = true where n = v and not drawn;
   return v;
 end $$;
 
 create or replace function public.logout() returns void
 language sql security definer set search_path = public as $$
-  update teams set user_id = null where user_id = auth.uid();
+  delete from team_members where user_id = auth.uid();
   delete from admins where user_id = auth.uid();
 $$;
 
 -- zajęty numer nie wraca do losowania
-create or replace function public.mark_drawn() returns trigger language plpgsql as $$
-begin if new.user_id is not null then new.drawn := true; end if; return new; end $$;
+-- (stary wyzwalacz: numer zajęty, gdy ktoś się zaloguje — teraz robi to login/draw)
 drop trigger if exists teams_drawn on public.teams;
-create trigger teams_drawn before update on public.teams for each row execute function public.mark_drawn();
+insert into public.team_members (user_id, team) select user_id, n from public.teams where user_id is not null on conflict do nothing;
+update public.teams set user_id = null where user_id is not null;
 
 create or replace function public.team_count() returns int
 language sql stable security definer set search_path = public as $$ select count(*)::int from teams $$;
@@ -159,7 +169,7 @@ language sql stable security definer set search_path = public as $$ select count
 -- ===== losowanie =====
 create or replace function public.draw_state() returns table (open boolean, left_count int)
 language sql stable security definer set search_path = public as $$
-  select c.draw_open, (select count(*)::int from teams where not drawn and user_id is null) from config c where c.id = 1
+  select c.draw_open, (select count(*)::int from teams where not drawn) from config c where c.id = 1
 $$;
 
 create or replace function public.draw() returns table (n int, pass text)
@@ -168,10 +178,11 @@ declare uid uuid := auth.uid(); t teams;
 begin
   if uid is null then raise exception 'brak sesji'; end if;
   if not (select draw_open from config where id = 1) then raise exception 'Losowanie jest zamknięte.'; end if;
-  if exists (select 1 from teams where user_id = uid) then raise exception 'Masz już zespół.'; end if;
-  select * into t from teams where not drawn and user_id is null order by random() limit 1 for update skip locked;
+  if exists (select 1 from team_members where user_id = uid) then raise exception 'Masz już zespół.'; end if;
+  select * into t from teams where not drawn order by random() limit 1 for update skip locked;
   if t.n is null then raise exception 'Wszystkie numery są już rozlosowane.'; end if;
-  update teams set drawn = true, user_id = uid where teams.n = t.n;
+  update teams set drawn = true where teams.n = t.n;
+  insert into team_members (user_id, team) values (uid, t.n);
   return query select t.n, t.pass;
 end $$;
 
@@ -224,7 +235,7 @@ create function public.admin_state() returns table (anon boolean, teams int, log
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.need_admin();
-  return query select c.anon, (select count(*)::int from teams), (select count(*)::int from teams where user_id is not null),
+  return query select c.anon, (select count(*)::int from teams), (select count(distinct team)::int from team_members),
     c.draw_open, (select count(*)::int from teams t where t.drawn) from config c where c.id = 1;
 end $$;
 
@@ -254,7 +265,8 @@ language plpgsql security definer set search_path = public as $$
 declare i int;
 begin
   perform public.need_admin();
-  update teams set pass = 'x' || n, user_id = null, drawn = false where n > 0;
+  delete from team_members where team > 0;
+  update teams set pass = 'x' || n, drawn = false where n > 0;
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
 end $$;
 
