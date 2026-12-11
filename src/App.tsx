@@ -25,6 +25,13 @@ const setIcon = (dot: boolean) => {
   l.href = icon(dot)
 }
 setIcon(false)
+// Kim jestem według serwera. ok=false: brak odpowiedzi (zasięg, uśpiony telefon) — wtedy NIE wylogowujemy.
+async function whoAmI(): Promise<{ ok: boolean; team: number | null }> {
+  await sb.auth.getSession() // odświeża token, jeśli wygasł w tle
+  const [a, t] = await Promise.all([sb.rpc('is_admin'), sb.rpc('my_team')])
+  if (a.error || t.error) return { ok: false, team: null }
+  return { ok: true, team: a.data ? 0 : typeof t.data === 'number' ? t.data : null }
+}
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
@@ -47,13 +54,19 @@ export default function App() {
         if (r === 0) { setMe({ team: 0 }); setReady(true); return }
         setErr('Ten link admina już nie działa.')
       }
-      const [{ data: own }, { data: adm }, { data: t }] = await Promise.all([sb.rpc('is_owner'), sb.rpc('is_admin'), sb.rpc('my_team')])
-      if (own) setMe({ team: -1 }); else if (adm) setMe({ team: 0 }); else if (typeof t === 'number') setMe({ team: t })
+      // bez odpowiedzi serwera nie pokazujemy ekranu hasła — ponawiamy
+      for (let i = 0; ; i++) {
+        const w = await whoAmI()
+        if (w.ok) { if (w.team !== null) setMe({ team: w.team }); break }
+        setErr('Brak połączenia, ponawiam…')
+        await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** i, 8000)))
+      }
+      setErr('')
       setReady(true)
     })()
   }, [])
 
-  if (!ready) return <div className="center muted">Łączenie…</div>
+  if (!ready) return <div className="center muted">{err || 'Łączenie…'}</div>
   const adminPage = /\/admin\/?$/.test(location.pathname)
   if (!me) return <Login onIn={t => setMe({ team: t })} err={err} admin={adminPage} />
   if (me.team === -1) return <Owner onOut={async () => { await sb.rpc('logout'); setMe(null) }} />
@@ -178,9 +191,13 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
       .subscribe()
+    let misses = 0
     const iv = setInterval(async () => {
-      const [{ data: a }, { data: tm }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('my_team')])
-      if (admin ? !a : tm !== me) onKicked()
+      // wyloguj tylko, gdy serwer DWA RAZY z rzędu odpowie, że nie jesteś już tym zespołem
+      const w = await whoAmI()
+      if (!w.ok) return
+      if (w.team === me) { misses = 0; return }
+      if (++misses >= 2) onKicked()
     }, 30000)
     const vis = () => { if (!document.hidden) loadAll() }
     document.addEventListener('visibilitychange', vis)
