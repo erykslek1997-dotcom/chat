@@ -1,4 +1,6 @@
 // Tryb demo (/chat/demo/): bez logowania i bez bazy — wszystkie zapytania obsługiwane lokalnie w przeglądarce.
+// zdjęcia wgrane w demo: tylko w tej karcie przeglądarki
+export const demoPhotos = new Map<string, string>()
 export const DEMO = location.pathname.replace(/\/+$/, '').endsWith('/demo')
 
 if (DEMO) {
@@ -84,7 +86,8 @@ if (DEMO) {
         refresh(); return null
       }
       case 'sheet_set': { const i = cells.findIndex(c => c.sheet_id === a.p_sheet && c.r === a.p_r && c.c === a.p_c); if (i >= 0) cells.splice(i, 1); if (a.p_v) cells.push({ sheet_id: a.p_sheet, r: a.p_r, c: a.p_c, v: a.p_v, at: new Date().toISOString() }); return null }
-      case 'logout': case 'draft_tick': case 'pin': case 'set_avatar': return null
+      case 'set_avatar': { const n = names.find(x => x.alias === MY_ALIAS); if (n) (n as any).avatar = a.p_path; return null }
+      case 'logout': case 'draft_tick': case 'pin': return null
       default: throw new Error('W wersji demo ta funkcja jest wyłączona.')
     }
   }
@@ -103,7 +106,15 @@ if (DEMO) {
       const user = { id: 'demo', aud: 'authenticated', role: 'authenticated', is_anonymous: true }
       return json(path.includes('/user') ? user : { access_token: 'demo.eyJzdWIiOiJkZW1vIn0.demo', refresh_token: 'demo', expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, token_type: 'bearer', user })
     }
-    if (path.startsWith('/storage/')) return json({ Key: 'demo' })
+    if (path.startsWith('/storage/')) {
+      const key = decodeURIComponent(path.split('/object/photos/')[1] || '')
+      const b = init?.body
+      if (key && (init?.method || 'GET') !== 'DELETE' && b) {
+        const blob = b instanceof Blob ? b : b instanceof FormData ? (Array.from((b as any).values() as Iterable<unknown>).find(v => v instanceof Blob) as Blob | undefined) || null : null
+        if (blob) demoPhotos.set(key, URL.createObjectURL(blob))
+      }
+      return json({ Key: 'photos/' + key, Id: 'demo' })
+    }
     const r = path.split('/rpc/')[1]
     if (r) {
       let body: any = {}; try { body = init?.body ? JSON.parse(String(init.body)) : {} } catch { /* */ }

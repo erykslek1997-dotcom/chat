@@ -1,3 +1,4 @@
+import { demoPhotos } from './demo'
 import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
@@ -9,7 +10,7 @@ import Draft from './Draft'
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
-const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
+const photoUrl = (path: string) => demoPhotos.get(path) || sb.storage.from('photos').getPublicUrl(path).data.publicUrl
 // zmniejsza zdjęcie do max 1600 px, JPEG (szybciej i mniej miejsca)
 async function shrink(f: File): Promise<Blob> {
   if (f.type === 'image/gif') return f
