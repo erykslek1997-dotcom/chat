@@ -74,9 +74,9 @@ export default function Rosters({ me }: { me: number }) {
   )
 }
 
-const SLOT = ['PG', 'SG', 'SF', 'PF', 'C', '6th', '7th', '8th', '9th', '10th']
+const slotName = (i: number) => i < 5 ? POS[i] : (i + 1) + 'th'
 const enter = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()
-const short = (n: string) => { const w = n.replace(/\s*\*?\s*\d{2}\s*-\s*\d{1,2}\s*$/, '').trim().split(/\s+/); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0] }
+export const short = (n: string) => { const w = n.replace(/\s*\*?\s*\d{2}\s*-\s*\d{1,2}\s*$/, '').trim().split(/\s+/); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0] }
 
 function Chips({ d, team, setTeam, me }: { d: D; team: number; setTeam: (t: number) => void; me: number }) {
   return <div className="chips">{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
@@ -84,8 +84,8 @@ function Chips({ d, team, setTeam, me }: { d: D; team: number; setTeam: (t: numb
 }
 function LockInfo({ d }: { d: D }) {
   return <p className="muted small">
-    {d.rot_lock ? (Date.now() >= Date.parse(d.rot_lock) ? `🔒 Zablokowane od ${fmtDT(d.rot_lock)}.` : `Edycja do ${fmtDT(d.rot_lock)}.`) : 'Termin jeszcze nie ustalony.'}
-    {' '}Każdy może zmieniać każdy skład i rotację 😈</p>
+    {d.rot_lock ? (Date.now() >= Date.parse(d.rot_lock) ? `🔒 Zablokowane od ${fmtDT(d.rot_lock)}.` : `Edycja do ${fmtDT(d.rot_lock)}.`) : ''}
+</p>
 }
 // lokalna edycja pól + zapis po wyjściu z pola
 function useCells(rows: Map<number, Rot>, f: (r: Rot | undefined, k: string) => string, deps: unknown[]) {
@@ -108,9 +108,9 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
     const { error } = await sb.rpc('sq_set', { p_draft: d.id, p_team: team, p_slot: i, p_player: p, p_cap: m === '' || isNaN(+m) ? null : +m })
     if (fail(error)) c.clear(idx, ['p', 'c'])
   }
-  const sum = SLOT.reduce((a, _, i) => a + (+c.val(20 + i, 'c').replace(',', '.') || 0), 0)
+  const sum = Array.from({ length: Math.min(30, d.rounds) }).reduce((a: number, _, i) => a + (+c.val(20 + i, 'c').replace(',', '.') || 0), 0)
   const empty = rows.size === 0
-  const fill = async () => { for (let i = 0; i < Math.min(10, teamPicks.length); i++) await sb.rpc('sq_set', { p_draft: d.id, p_team: team, p_slot: i, p_player: teamPicks[i], p_cap: null }) }
+  const fill = async () => { for (let i = 0; i < Math.min(30, d.rounds, teamPicks.length); i++) await sb.rpc('sq_set', { p_draft: d.id, p_team: team, p_slot: i, p_player: teamPicks[i], p_cap: null }) }
   return (
     <>
       <Chips d={d} team={team} setTeam={setTeam} me={me} />
@@ -119,10 +119,10 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
       <div className="grid">
         <table className="rtab">
           <thead><tr><th className="corner" /><th>Drużyna {team}</th><th>CAP</th></tr></thead>
-          <tbody>{SLOT.map((pos, i) => (
+          <tbody>{Array.from({ length: Math.min(30, d.rounds) }, (_, i) => slotName(i)).map((pos, i) => (
             <tr key={i} className={i === 5 ? 'benchstart' : ''}>
               <th className="rn">{pos}</th>
-              <td><input list="tp" disabled={locked} value={c.val(20 + i, 'p')} maxLength={60} placeholder={teamPicks[i] || ''}
+              <td><input list="tp" disabled={locked} value={c.val(20 + i, 'p')} maxLength={60}
                 onChange={e => c.set(20 + i, 'p', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
               <td className="min"><input inputMode="decimal" disabled={locked} value={c.val(20 + i, 'c')}
                 onChange={e => c.set(20 + i, 'c', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
@@ -158,7 +158,7 @@ const parseLine = (t: string) => t.split('/').map(x => x.trim()).filter(Boolean)
   const m = x.match(/^(.*?)\s*(\d{1,2})$/); return m ? { p: m[1].trim(), m: +m[2] } : { p: x, m: null as number | null }
 })
 function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots: Rot[]; team: number; setTeam: (t: number) => void; me: number; admin: boolean }) {
-  void me
+  void me; void picks
   const locked = !!d.rot_lock && Date.now() >= Date.parse(d.rot_lock) && !admin
   const rows = new Map(rots.filter(r => r.team === team && r.idx < 20).map(r => [r.idx, r]))
   const line = (pi: number) => [0, 1, 2, 3].map(s => rows.get(pi * 4 + s)).filter(r => r && (r.player || r.minutes != null))
@@ -166,8 +166,6 @@ function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots
   const [edit, setEdit] = useState<Record<number, string>>({})
   useEffect(() => setEdit({}), [team, d.id])
   const val = (pi: number) => pi in edit ? edit[pi] : line(pi)
-  const squad = rots.filter(r => r.team === team && r.idx >= 20 && r.player).sort((a, b) => a.idx - b.idx).map(r => r.player!)
-  const names = (squad.length ? squad : picks.filter(p => p.team === team && p.player).sort((a, b) => a.no - b.no).map(p => p.player!)).map(short)
   const save = async (pi: number) => {
     if (!(pi in edit) || edit[pi] === line(pi)) return
     const parts = parseLine(edit[pi])
@@ -179,24 +177,19 @@ function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots
     }
     setEdit(e => { const n = { ...e }; delete n[pi]; return n })
   }
-  const posSum = (pi: number) => parseLine(val(pi)).reduce((a, x) => a + (x.m || 0), 0)
-  const total = POS.reduce((a, _, pi) => a + posSum(pi), 0)
   const [lockIn, setLockIn] = useState('')
   return (
     <>
-      {!locked && names.length > 0 && <p className="muted small">Wpisuj np. <i>{names[0]} 34 / {names[1] || names[0]} 14</i></p>}
       <div className="grid">
         <table className="rtab">
-          <tbody>{POS.map((pos, pi) => { const ps = posSum(pi); return (
+          <tbody>{POS.map((pos, pi) => { return (
             <tr key={pos}>
               <th className="rn">{pos}</th>
-              <td><textarea className="rline" rows={1} disabled={locked} value={val(pi)} placeholder="zawodnik min / zawodnik min"
+              <td><textarea className="rline" rows={1} disabled={locked} value={val(pi)}
                 ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' } }}
                 onChange={e => setEdit(x => ({ ...x, [pi]: e.target.value }))} onBlur={() => save(pi)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }} /></td>
-              <td className={'min sum' + (ps === 48 ? ' ok' : ' bad')}>{ps}/48</td>
             </tr>) })}</tbody>
-          <tfoot><tr><th className="rn">Σ</th><td>Razem</td><td className={'min sum' + (total === 240 ? ' ok' : ' bad')}>{total}/240</td></tr></tfoot>
         </table>
       </div>
       {admin && <div className="lockset">
