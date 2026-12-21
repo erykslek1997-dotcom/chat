@@ -127,7 +127,7 @@ export default function Draft({ me }: { me: number }) {
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
         <div className="board"><table>
-          <thead><tr><th className="pos">Draftujący</th>{Array.from({ length: d.rounds }, (_, r) => <th key={r} colSpan={3}>Runda {r + 1}</th>)}</tr></thead>
+          <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
           <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
             <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && d.status === 'live' ? ' curRow' : '')}>
               <th className="pos">#{t}{d.clock > 0 && <small>{fmt(t === cur && left !== null ? left : bank(t))}</small>}</th>

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
-import Draft, { teamOf } from './Draft'
+import { teamOf } from './Draft'
+import Book from './Sheets'
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
@@ -213,6 +214,7 @@ function Chat({ me: team, onOut, onKicked }: { me: number; onOut: () => void; on
     if (!c.error && typeof c.data === 'number') setId(c.data)
     else if (c.error && /chat_id/.test(c.error.message)) setId(team) // stara baza bez nazw
     else if (c.error) setTimeout(loadNames, 3000)
+    else setId(team) // brak nazwy po stronie serwera: pokaż czat po staremu
   }
   useEffect(() => {
     loadNames(); const iv = setInterval(loadNames, 60000)
@@ -530,7 +532,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
-      {page === 'draft' && <Draft me={team} />}
+      {page === 'draft' && <Book me={team} />}
       {page === 'chat' && pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 

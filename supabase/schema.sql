@@ -1757,6 +1757,77 @@ begin
   return m.image;
 end $$;
 
+-- ===== arkusze (zakładki jak w Google Sheets) =====
+-- admin tworzy, każdy zalogowany wpisuje co chce; nie zapisujemy, kto wpisał
+create table if not exists public.sheets (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(name) between 1 and 40),
+  pos int not null default 0,
+  nrows int not null default 50 check (nrows between 1 and 1000),
+  ncols int not null default 12 check (ncols between 1 and 52),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.sheet_cells (
+  sheet_id bigint not null references public.sheets (id) on delete cascade,
+  r int not null,
+  c int not null,
+  v text not null check (char_length(v) between 1 and 500),
+  primary key (sheet_id, r, c)
+);
+alter table public.sheets enable row level security;
+alter table public.sheet_cells enable row level security;
+drop policy if exists sheets_read on public.sheets;
+create policy sheets_read on public.sheets for select to authenticated using (public.in_game());
+drop policy if exists sheet_cells_read on public.sheet_cells;
+create policy sheet_cells_read on public.sheet_cells for select to authenticated using (public.in_game());
+
+create or replace function public.sheet_create(p_name text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare i bigint;
+begin
+  perform public.need_admin();
+  insert into sheets (name, pos) values (left(trim(p_name), 40), coalesce((select max(pos) + 1 from sheets), 0)) returning id into i;
+  return i;
+end $$;
+create or replace function public.sheet_rename(p_id bigint, p_name text) returns void
+language plpgsql security definer set search_path = public as $$
+begin perform public.need_admin(); update sheets set name = left(trim(p_name), 40) where id = p_id; end $$;
+create or replace function public.sheet_delete(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin perform public.need_admin(); delete from sheets where id = p_id; end $$;
+create or replace function public.sheet_move(p_id bigint, p_dir int) returns void
+language plpgsql security definer set search_path = public as $$
+declare a sheets; b sheets;
+begin
+  perform public.need_admin();
+  select * into a from sheets where id = p_id;
+  if p_dir < 0 then select * into b from sheets where pos < a.pos order by pos desc limit 1;
+  else select * into b from sheets where pos > a.pos order by pos limit 1; end if;
+  if b.id is null then return; end if;
+  update sheets set pos = b.pos where id = a.id; update sheets set pos = a.pos where id = b.id;
+end $$;
+-- więcej wierszy/kolumn: każdy
+create or replace function public.sheet_grow(p_id bigint, p_rows int, p_cols int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.in_game() then raise exception 'brak dostępu'; end if;
+  update sheets set nrows = least(1000, nrows + greatest(0, p_rows)), ncols = least(52, ncols + greatest(0, p_cols)) where id = p_id;
+end $$;
+-- wpis do komórki: każdy zalogowany; pusta wartość czyści komórkę
+create or replace function public.sheet_set(p_id bigint, p_r int, p_c int, p_v text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s sheets; v text := left(coalesce(p_v, ''), 500);
+begin
+  if not public.in_game() then raise exception 'brak dostępu'; end if;
+  select * into s from sheets where id = p_id;
+  if s.id is null or p_r < 0 or p_c < 0 or p_r >= s.nrows or p_c >= s.ncols then raise exception 'zła komórka'; end if;
+  if trim(v) = '' then delete from sheet_cells where sheet_id = p_id and r = p_r and c = p_c;
+  else insert into sheet_cells values (p_id, p_r, p_c, v) on conflict (sheet_id, r, c) do update set v = excluded.v; end if;
+end $$;
+
+do $$ begin alter publication supabase_realtime add table public.sheets; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.sheet_cells; exception when duplicate_object then null; end $$;
+
 -- ===== start =====
 -- ===== zabezpieczenia =====
 -- nieudane logowania: limit na sesję i na adres IP
@@ -1816,7 +1887,7 @@ create trigger messages_limit before insert on public.messages for each row exec
 revoke all on all tables in schema public from anon;
 revoke insert, update, delete, truncate, references, trigger on all tables in schema public from authenticated;
 revoke select on public.config, public.name_words, public.teams, public.admins, public.owners, public.team_members, public.login_fails, public.draft_wish from authenticated;
-grant select on public.rooms, public.messages, public.reactions, public.drafts, public.draft_picks, public.draft_clock to authenticated;
+grant select on public.rooms, public.messages, public.reactions, public.drafts, public.draft_picks, public.draft_clock, public.sheets, public.sheet_cells to authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.is_admin(), public.my_team(), public.is_owner(), public.can_see(public.rooms),
@@ -1829,7 +1900,9 @@ grant execute on function
   public.draft_create(text, int, text, int, int), public.draft_set_inc(bigint, int), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
   public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint),
   public.chat_id(), public.team_names(), public.my_nick(), public.admin_names(), public.set_avatar(text),
-  public.edit_msg(bigint, text), public.delete_msg(bigint)
+  public.edit_msg(bigint, text), public.delete_msg(bigint),
+  public.sheet_create(text), public.sheet_rename(bigint, text), public.sheet_delete(bigint), public.sheet_move(bigint, int),
+  public.sheet_grow(bigint, int, int), public.sheet_set(bigint, int, int, text)
 to authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
 
