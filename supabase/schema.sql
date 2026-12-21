@@ -345,6 +345,275 @@ drop policy if exists photos_list on storage.objects;
 create policy photos_list on storage.objects for select to authenticated
   using (bucket_id = 'photos' and public.is_admin());
 
+
+-- ===== draft =====
+-- kolejność: ABAB = 1→N, N→1, 1→N…; ABBA = 1→N, N→1, N→1, 1→N (co 4 rundy)
+create table if not exists public.drafts (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(name) between 1 and 60),
+  teams int not null check (teams between 2 and 20),
+  rounds int not null check (rounds between 1 and 30),
+  mode text not null default 'abab' check (mode in ('abab', 'abba')),
+  clock int not null default 0 check (clock between 0 and 1209600), -- pula sekund na zespół; 0 = bez limitu
+  status text not null default 'setup' check (status in ('setup', 'live', 'paused', 'done')),
+  cur int not null default 1,
+  turn_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.draft_clock (
+  draft_id bigint not null references public.drafts (id) on delete cascade,
+  team int not null,
+  left_sec int not null,
+  primary key (draft_id, team)
+);
+create table if not exists public.draft_picks (
+  draft_id bigint not null references public.drafts (id) on delete cascade,
+  no int not null,
+  team int not null,
+  player text check (char_length(player) between 1 and 60),
+  at timestamptz not null default now(),
+  from_list boolean not null default false,
+  skipped boolean not null default false,
+  primary key (draft_id, no)
+);
+create table if not exists public.draft_wish (
+  draft_id bigint not null references public.drafts (id) on delete cascade,
+  team int not null,
+  list text[] not null default '{}',
+  auto boolean not null default false,
+  primary key (draft_id, team)
+);
+alter table public.messages add column if not exists sys boolean not null default false;
+
+alter table public.drafts enable row level security;
+alter table public.draft_clock enable row level security;
+alter table public.draft_picks enable row level security;
+alter table public.draft_wish enable row level security;
+create or replace function public.in_game() returns boolean
+language sql stable security definer set search_path = public as $$ select public.is_admin() or public.my_team() is not null $$;
+drop policy if exists drafts_read on public.drafts;
+create policy drafts_read on public.drafts for select to authenticated using (public.in_game());
+drop policy if exists draft_clock_read on public.draft_clock;
+create policy draft_clock_read on public.draft_clock for select to authenticated using (public.in_game());
+drop policy if exists draft_picks_read on public.draft_picks;
+create policy draft_picks_read on public.draft_picks for select to authenticated using (public.in_game());
+
+-- który zespół ma pick nr k
+create or replace function public.draft_team(d public.drafts, k int) returns int
+language sql immutable as $$
+  select case when (case d.mode when 'abba' then ((k - 1) / d.teams) % 4 in (1, 2) else ((k - 1) / d.teams) % 2 = 1 end)
+    then d.teams - ((k - 1) % d.teams) else ((k - 1) % d.teams) + 1 end
+$$;
+
+create or replace function public.draft_say(p text) returns void
+language sql security definer set search_path = public as $$
+  insert into messages (room_id, team, body, sys) select id, 0, left(p, 500), true from rooms where members is null limit 1
+$$;
+
+create or replace function public.draft_taken(p_id bigint, p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from draft_picks where draft_id = p_id and lower(trim(player)) = lower(trim(p)))
+$$;
+
+-- zużyty czas bieżącej tury schodzi z puli zespołu
+create or replace function public.draft_spend(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts;
+begin
+  select * into d from drafts where id = p_id;
+  if d.clock > 0 and d.turn_at is not null then
+    update draft_clock set left_sec = greatest(0, left_sec - floor(extract(epoch from now() - d.turn_at))::int)
+      where draft_id = p_id and team = public.draft_team(d, d.cur);
+  end if;
+  update drafts set turn_at = null where id = p_id;
+end $$;
+
+-- przejście do następnej tury: picki z listy (auto) od razu, pusty zegar = tura pominięta
+create or replace function public.draft_advance(p_id bigint, p_log text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; t int; w draft_wish; pl text; total int; lg text := coalesce(p_log, ''); lf int;
+begin
+  select * into d from drafts where id = p_id for update;
+  total := d.teams * d.rounds;
+  loop
+    while d.cur <= total and exists (select 1 from draft_picks where draft_id = p_id and no = d.cur) loop d.cur := d.cur + 1; end loop;
+    if d.cur > total then
+      update drafts set cur = d.cur, status = 'done', turn_at = null where id = p_id;
+      perform public.draft_say(lg || 'Draft zakończony.');
+      return;
+    end if;
+    t := public.draft_team(d, d.cur);
+    select * into w from draft_wish where draft_id = p_id and team = t;
+    pl := null;
+    if w.auto then
+      select x into pl from unnest(w.list) with ordinality u(x, o) where not public.draft_taken(p_id, x) order by o limit 1;
+    end if;
+    if pl is not null then
+      insert into draft_picks (draft_id, no, team, player, from_list) values (p_id, d.cur, t, pl, true);
+      lg := lg || '#' || t || ': ' || pl || ' ⭐ · ';
+      continue;
+    end if;
+    select left_sec into lf from draft_clock where draft_id = p_id and team = t;
+    if d.clock > 0 and coalesce(lf, 0) <= 0 then
+      insert into draft_picks (draft_id, no, team, skipped) values (p_id, d.cur, t, true);
+      lg := lg || '#' || t || ': brak czasu, pominięty · ';
+      continue;
+    end if;
+    update drafts set cur = d.cur, turn_at = now() where id = p_id;
+    perform public.draft_say(lg || 'Pick ' || d.cur || ' — teraz wybiera #' || t);
+    return;
+  end loop;
+end $$;
+
+-- pick zespołu w jego turze
+create or replace function public.draft_pick(p_id bigint, p_player text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; t int := public.my_team(); pl text := trim(coalesce(p_player, ''));
+begin
+  if t is null then raise exception 'brak dostępu'; end if;
+  select * into d from drafts where id = p_id for update;
+  if d.status <> 'live' then raise exception 'Draft nie trwa.'; end if;
+  if public.draft_team(d, d.cur) <> t then raise exception 'To nie Twoja kolej.'; end if;
+  if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
+  if public.draft_taken(p_id, pl) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
+  if d.clock > 0 and now() - d.turn_at >= make_interval(secs => (select left_sec from draft_clock where draft_id = p_id and team = t)) then
+    raise exception 'Czas minął.';
+  end if;
+  perform public.draft_spend(p_id);
+  insert into draft_picks (draft_id, no, team, player) values (p_id, d.cur, t, pl);
+  perform public.draft_advance(p_id, '#' || t || ': ' || pl || ' · ');
+end $$;
+
+-- koniec czasu: może wywołać każdy zalogowany, działa tylko gdy czas naprawdę minął
+create or replace function public.draft_tick(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; t int; lf int;
+begin
+  if not public.in_game() then raise exception 'brak dostępu'; end if;
+  select * into d from drafts where id = p_id for update;
+  if d.status <> 'live' or d.clock = 0 or d.turn_at is null then return; end if;
+  t := public.draft_team(d, d.cur);
+  select left_sec into lf from draft_clock where draft_id = p_id and team = t;
+  if now() - d.turn_at < make_interval(secs => lf) then return; end if;
+  update draft_clock set left_sec = 0 where draft_id = p_id and team = t;
+  update drafts set turn_at = null where id = p_id;
+  insert into draft_picks (draft_id, no, team, skipped) values (p_id, d.cur, t, true);
+  perform public.draft_advance(p_id, '#' || t || ': czas minął, tura pominięta · ');
+end $$;
+
+-- dobranie pominiętego picka później
+create or replace function public.draft_fill(p_id bigint, p_no int, p_player text) returns void
+language plpgsql security definer set search_path = public as $$
+declare t int := public.my_team(); pl text := trim(coalesce(p_player, ''));
+begin
+  if t is null then raise exception 'brak dostępu'; end if;
+  perform 1 from drafts where id = p_id for update;
+  if not exists (select 1 from draft_picks where draft_id = p_id and no = p_no and team = t and skipped) then raise exception 'Nie ma takiego pominiętego picka.'; end if;
+  if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
+  if public.draft_taken(p_id, pl) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
+  update draft_picks set player = pl, skipped = false, at = now() where draft_id = p_id and no = p_no;
+  perform public.draft_say('#' || t || ' dobrał pick ' || p_no || ': ' || pl);
+end $$;
+
+-- lista życzeń: widzi i zmienia tylko własny zespół
+create or replace function public.draft_wish_get(p_id bigint) returns table (list text[], auto boolean)
+language sql stable security definer set search_path = public as $$
+  select w.list, w.auto from draft_wish w where w.draft_id = p_id and w.team = public.my_team()
+$$;
+create or replace function public.draft_wish_set(p_id bigint, p_list text[], p_auto boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare t int := public.my_team(); d drafts; l text[];
+begin
+  if t is null then raise exception 'brak dostępu'; end if;
+  select coalesce(array_agg(left(trim(x), 60) order by o), '{}') into l
+    from unnest(coalesce(p_list, '{}')) with ordinality u(x, o) where trim(x) <> '' and o <= 100;
+  insert into draft_wish (draft_id, team, list, auto) values (p_id, t, l, p_auto)
+    on conflict (draft_id, team) do update set list = excluded.list, auto = excluded.auto;
+  select * into d from drafts where id = p_id for update;
+  if p_auto and d.status = 'live' and public.draft_team(d, d.cur) = t then
+    perform public.draft_spend(p_id); perform public.draft_advance(p_id, '');
+  end if;
+end $$;
+
+-- ===== draft: admin =====
+create or replace function public.draft_create(p_name text, p_rounds int, p_mode text, p_min int) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare n int; i bigint;
+begin
+  perform public.need_admin();
+  select count(*) into n from teams;
+  insert into drafts (name, teams, rounds, mode, clock) values (trim(p_name), n, p_rounds, p_mode, greatest(0, p_min) * 60) returning id into i;
+  insert into draft_clock (draft_id, team, left_sec) select i, g, greatest(0, p_min) * 60 from generate_series(1, n) g;
+  return i;
+end $$;
+
+create or replace function public.draft_status(p_id bigint, p_status text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts;
+begin
+  perform public.need_admin();
+  select * into d from drafts where id = p_id for update;
+  if p_status = 'live' and d.status = 'setup' then
+    update drafts set status = 'live' where id = p_id; perform public.draft_advance(p_id, 'Start draftu „' || d.name || '”! ');
+  elsif p_status = 'live' and d.status = 'paused' then
+    update drafts set status = 'live', turn_at = now() where id = p_id; perform public.draft_say('Draft wznowiony — wybiera #' || public.draft_team(d, d.cur));
+  elsif p_status = 'paused' and d.status = 'live' then
+    perform public.draft_spend(p_id); update drafts set status = 'paused' where id = p_id; perform public.draft_say('Draft wstrzymany.');
+  else raise exception 'Nie można.'; end if;
+end $$;
+
+-- admin wpisuje pick: bieżący (za zespół) albo poprawia/uzupełnia wcześniejszy
+create or replace function public.draft_admin_pick(p_id bigint, p_no int, p_player text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; t int; pl text := nullif(trim(coalesce(p_player, '')), '');
+begin
+  perform public.need_admin();
+  select * into d from drafts where id = p_id for update;
+  if p_no < 1 or p_no > d.teams * d.rounds then raise exception 'zły numer picka'; end if;
+  if pl is not null and char_length(pl) > 60 then raise exception 'za długie'; end if;
+  if pl is not null and exists (select 1 from draft_picks where draft_id = p_id and no <> p_no and lower(trim(player)) = lower(pl)) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
+  t := public.draft_team(d, p_no);
+  if p_no = d.cur and d.status = 'live' then
+    if pl is null then raise exception 'Wpisz zawodnika.'; end if;
+    perform public.draft_spend(p_id);
+    insert into draft_picks (draft_id, no, team, player) values (p_id, p_no, t, pl);
+    perform public.draft_advance(p_id, '#' || t || ': ' || pl || ' (wpisał admin) · ');
+  elsif p_no < d.cur or d.status in ('setup', 'done') then
+    insert into draft_picks (draft_id, no, team, player, skipped) values (p_id, p_no, t, pl, pl is null)
+      on conflict (draft_id, no) do update set player = excluded.player, skipped = excluded.skipped, from_list = false;
+  else raise exception 'Ten pick jeszcze nie nadszedł.'; end if;
+end $$;
+
+-- cofnij ostatni pick
+create or replace function public.draft_undo(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; k int;
+begin
+  perform public.need_admin();
+  select * into d from drafts where id = p_id for update;
+  select max(no) into k from draft_picks where draft_id = p_id;
+  if k is null then raise exception 'Nie ma czego cofać.'; end if;
+  delete from draft_picks where draft_id = p_id and no = k;
+  update drafts set cur = k, status = case when status = 'done' then 'paused' else status end,
+    turn_at = case when status = 'live' then now() end where id = p_id;
+  perform public.draft_say('Admin cofnął pick ' || k || ' — wybiera #' || public.draft_team(d, k));
+end $$;
+
+create or replace function public.draft_add_time(p_id bigint, p_team int, p_min int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.need_admin();
+  update draft_clock set left_sec = greatest(0, left_sec + p_min * 60) where draft_id = p_id and team = p_team;
+end $$;
+
+create or replace function public.draft_delete(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin perform public.need_admin(); delete from drafts where id = p_id; end $$;
+
+do $$ begin alter publication supabase_realtime add table public.drafts; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.draft_picks; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.draft_clock; exception when duplicate_object then null; end $$;
+
 -- ===== start =====
 -- ===== zabezpieczenia =====
 -- nieudane logowania: limit na sesję i na adres IP
@@ -403,15 +672,19 @@ create trigger messages_limit before insert on public.messages for each row exec
 -- uprawnienia: nikt nie pisze do tabel bezpośrednio; uruchamiać można tylko funkcje z listy
 revoke all on all tables in schema public from anon;
 revoke insert, update, delete, truncate, references, trigger on all tables in schema public from authenticated;
-revoke select on public.config, public.teams, public.admins, public.owners, public.team_members, public.login_fails from authenticated;
-grant select on public.rooms, public.messages, public.reactions to authenticated;
+revoke select on public.config, public.teams, public.admins, public.owners, public.team_members, public.login_fails, public.draft_wish from authenticated;
+grant select on public.rooms, public.messages, public.reactions, public.drafts, public.draft_picks, public.draft_clock to authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.is_admin(), public.my_team(), public.is_owner(), public.can_see(public.rooms),
   public.login(text), public.logout(), public.team_count(), public.draw_state(), public.draw(),
   public.send(uuid, text, boolean, bigint, text), public.react(bigint, text), public.pin(bigint, boolean),
   public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
-  public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int)
+  public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int),
+  public.in_game(), public.draft_pick(bigint, text), public.draft_tick(bigint), public.draft_fill(bigint, int, text),
+  public.draft_wish_get(bigint), public.draft_wish_set(bigint, text[], boolean),
+  public.draft_create(text, int, text, int), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
+  public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint)
 to authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
 

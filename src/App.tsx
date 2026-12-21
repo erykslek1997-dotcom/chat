@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
+import Draft from './Draft'
 
-type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null }
+type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
 const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
@@ -184,6 +185,8 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const admin = me === 0
   const [roomId, setRoomId] = useState('')
   const [live, setLive] = useState(true)
+  const [page, setPage] = useState<'chat' | 'draft'>(() => { try { return (localStorage.getItem('czat.page') as any) || 'chat' } catch { return 'chat' } })
+  const go = (p: 'chat' | 'draft') => { setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
@@ -233,14 +236,15 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
     // połączenie na żywo; gdy telefon je zerwie (uśpienie, zmiana sieci), zakładamy nowe i dociągamy zaległe
     const connect = () => {
       if (!alive) return
-      if (ch) sb.removeChannel(ch)
-      ch = sb.channel('all-' + Date.now())
+      const old = ch; ch = null; if (old) sb.removeChannel(old)
+      const c: RealtimeChannel = sb.channel('all-' + Date.now()); ch = c
+      c
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
         .subscribe(st => {
-          if (!alive) return
+          if (!alive || ch !== c) return
           if (st === 'SUBSCRIBED') { setLive(true); loadAll() }
           else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
             setLive(false); clearTimeout(retry); retry = window.setTimeout(connect, 3000)
@@ -363,15 +367,16 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
     <div className="app">
       <InAppBar />
       <header>
-        <div className="title"><b>Czat</b></div>
+        <nav className="tabs"><button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>Czat</button><button className={page === 'draft' ? 'on' : ''} onClick={() => go('draft')}>Draft</button></nav>
         <span className="me">{!live && <span className="off">łączenie… </span>}{who(me)}</span>
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
-      {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
+      {page === 'draft' && <Draft me={me} />}
+      {page === 'chat' && pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
-      <main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
+      {page === 'chat' && <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
         {msgs.map((m, i) => {
           const mine = m.team === me; const prev = msgs[i - 1]
@@ -382,6 +387,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           ))}</div>
           const picker = pick === m.id && actions(m)
           const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
+          if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('draft')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
           if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
           return (
             <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (flash === m.id ? ' flash' : '')}>
@@ -409,7 +415,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         <button type="button" className={'annbtn' + (emo ? ' on2' : '')} onClick={() => setEmo(v => !v)} aria-label="Emotki">🙂</button>
         <input ref={inRef} value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder={ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
         <button disabled={!text.trim()}>➤</button>
-      </form>
+      </form></>}
 
       {sheet === 'menu' && (
         <Sheet onClose={() => setSheet('')} title="Menu">
