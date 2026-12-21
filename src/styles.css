@@ -404,3 +404,7 @@ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .board tr.meRow th.pos{color:var(--text)}
 .dtabs button{background:transparent;border:1px solid var(--line);border-radius:6px;color:var(--text)}
 .dtabs button.on{background:var(--text);color:#111}
+.inpick input{background:transparent;border:0;border-radius:0;padding:0;font-size:13px;color:#fff;width:100%;min-width:120px}
+.inpick input.dup{color:#e5484d}
+.inpick input::placeholder{color:#777}
+.inpick input:focus{outline:none;border:0}
