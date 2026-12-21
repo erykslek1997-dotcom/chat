@@ -134,7 +134,6 @@ export default function Draft({ me }: { me: number }) {
               })}
             </tr>))}</tbody>
         </table></div>
-        <p className="muted small">* pick z listy życzeń. Kolejność {d.mode === 'abba' ? 'ABBA: 1→N, N→1, N→1, 1→N' : 'ABAB: 1→N, N→1, 1→N…'}.</p>
       </>}
 
       <div className="dtabs">
