@@ -98,9 +98,7 @@ export default function Draft({ me }: { me: number }) {
     return <>
       <td className="lp">{k}</td>
       <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} onClick={click}>
-        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur && myTurn && !admin ? <form onSubmit={pick} className="inpick">
-          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} placeholder="wpisz i Enter" className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
-          : isCur ? '…' : ''}</td>
+        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur ? '⏳' : ''}</td>
       <td className="at">{p && !p.skipped ? hhmm(p.at) + (p.from_list ? '*' : '') : ''}</td>
     </>
   }
@@ -118,6 +116,19 @@ export default function Draft({ me }: { me: number }) {
           <h1>#{cur}{left !== null && <> · {fmt(Math.max(0, left))}</>}</h1>
           {left !== null && <div className="hbar"><i style={{ width: Math.max(0, Math.min(100, left / Math.max(1, d.clock) * 100)) + '%' }} /></div>}
         </div> : <div className="hero idle"><small>{STATUS[d.status].toUpperCase()}</small><h1>{d.status === 'done' ? '🏁' : '⏳'}</h1></div>}
+        {me > 0 && d.status !== 'done' && (() => {
+          let wait = 0; for (let k = d.cur; k <= d.teams * d.rounds; k++, wait++) if (teamOf(d, k) === me && !byNo.get(k)?.player) break
+          return <div className="tiles">
+            <div><small>Twój pick</small><b>{wait === 0 ? 'teraz!' : d.cur + wait > d.teams * d.rounds ? '—' : `za ${wait}`}</b></div>
+            {d.clock > 0 && <div><small>Twój zegar</small><b>{fmt(cur === me && left !== null ? Math.max(0, left) : bank(me))}</b></div>}
+            <div><small>Pick</small><b>{Math.min(d.cur, d.teams * d.rounds)}/{d.teams * d.rounds}</b></div>
+          </div>
+        })()}
+        {myTurn && <form className="dpick" onSubmit={pick}>
+          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} placeholder="Wpisz zawodnika…" />
+          <button disabled={!txt.trim()}>Wybieram</button>
+          {txt.trim() && taken.has(txt.trim().toLowerCase()) && <p className="err">Ten zawodnik jest już wybrany.</p>}
+        </form>}
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
