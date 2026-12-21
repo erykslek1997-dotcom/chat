@@ -234,6 +234,9 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   // karty u góry: 'chat' | 'picks' | 's<id arkusza>'
   const [page, setPage] = useState<string>(() => { try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
   const go = (p: string) => { setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
+  const wide = () => matchMedia('(min-width: 1100px)').matches
+  const dash = page === 'dash', showChat = page === 'chat' || dash
+  useEffect(() => { const f = () => { if (page === 'dash' && !wide()) setPage('chat') }; f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [page])
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
@@ -487,9 +490,9 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     if (!getSeen('chat') && lastOther) { putSeen('chat', String(lastOther)); setSeenChat(lastOther) }
   }, [lastOther])
   useEffect(() => {
-    if (page === 'chat' && !document.hidden && lastOther > seenChat) { putSeen('chat', String(lastOther)); setSeenChat(lastOther) }
+    if (showChat && !document.hidden && lastOther > seenChat) { putSeen('chat', String(lastOther)); setSeenChat(lastOther) }
   }, [page, lastOther, away])
-  const chatN = page === 'chat' ? 0 : msgs.filter(m => !m.sys && !m.deleted && m.team !== me && m.id > seenChat).length
+  const chatN = showChat ? 0 : msgs.filter(m => !m.sys && !m.deleted && m.team !== me && m.id > seenChat).length
   const cnt = async (q: any) => { const r = await q; return r.error ? 0 : r.count || 0 }
   const recount = async () => {
     for (const k of ['picks', 'roster']) if (!getSeen(k)) putSeen(k, nowIso())
@@ -502,7 +505,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const pageRef = useRef(page); pageRef.current = page
   useEffect(() => {
     let t: number | undefined
-    const later = () => { clearTimeout(t); t = window.setTimeout(() => { if (pageRef.current !== 'chat') putSeen(pageRef.current, nowIso()); recountRef.current() }, 600) }
+    const later = () => { clearTimeout(t); t = window.setTimeout(() => { if (pageRef.current === 'dash') { putSeen('picks', nowIso()); putSeen('roster', nowIso()) } else if (pageRef.current !== 'chat') putSeen(pageRef.current, nowIso()); recountRef.current() }, 600) }
     const c = sb.channel('badges-' + Date.now())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'draft_picks' }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rotations' }, later)
@@ -514,7 +517,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     return () => { sb.removeChannel(c); clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', vis) }
   }, [])
   const recountRef = useRef(recount); recountRef.current = recount
-  useEffect(() => { if (page !== 'chat') putSeen(page, nowIso()); recount() }, [page])
+  useEffect(() => { if (dash) { putSeen('picks', nowIso()); putSeen('roster', nowIso()) } else if (page !== 'chat') putSeen(page, nowIso()); recount() }, [page])
   const n = (k: string) => (page === k ? 0 : badge[k] || 0)
   const Badge = ({ v }: { v: number }) => v > 0 ? <b className="badge">{v > 99 ? '99+' : v}</b> : null
   useEffect(() => { if (pick !== null) requestAnimationFrame(() => document.getElementById('m' + pick)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) }, [pick])
@@ -561,7 +564,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   }
 
   return (
-    <div className="app">
+    <div className={'app' + (dash ? ' dash' : '')}>
       <InAppBar />
       <header>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
@@ -569,18 +572,20 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
       <nav className="cards">
+        <button className={'pconly' + (dash ? ' on' : '')} onClick={() => go('dash')}>DASHBOARD</button>
         <button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>CHAT<Badge v={chatN} /></button>
         <button className={(page === 'picks' ? 'on' : '') + (myTurn ? ' turn' : '')} onClick={() => go('picks')}>DRAFT<Badge v={n('picks')} /></button>
         <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}>SKŁADY<Badge v={n('roster')} /></button>
         <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}>BOARD</button>
       </nav>
-      {page === 'picks' && <Draft me={team} />}
-      {page === 'roster' && <Rosters me={team} />}
+      {(page === 'picks' || dash) && <div className="dcol"><Draft me={team} /></div>}
+      {(page === 'roster' || dash) && <div className="rcol"><Rosters me={team} /></div>}
       {page === 'board' && <div className="center muted soon">🏀 BOARD — lista dostępnych graczy pojawi się tu wkrótce.</div>}
-      {page === 'chat' && pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
+      {showChat && <div className="chatcol">
+      {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
-      {page === 'chat' && <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
+      <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {older && msgs.length >= 200 && <button className="ghost older" onClick={loadOlder}>↑ Wcześniejsze wiadomości</button>}
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
         {msgs.map((m, i) => {
@@ -630,7 +635,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         <button type="button" className={'annbtn' + (emo ? ' on2' : '')} onClick={() => setEmo(v => !v)} aria-label="Emotki">🙂</button>
         <input ref={inRef} value={text} maxLength={500} onChange={e => typed(e.target.value)} placeholder={editing ? 'Popraw wiadomość…' : ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
         <button disabled={!text.trim() && !editing?.image}>{editing ? '✓' : '➤'}</button>
-      </form></>}
+      </form></></div>}
 
       {sheet === 'menu' && (
         <Sheet onClose={() => setSheet('')} title="Menu">
