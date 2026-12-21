@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
-import Draft from './Draft'
+import Draft, { teamOf } from './Draft'
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
@@ -263,11 +263,21 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     const byId = new Map(m.map(x => [x.id, x])); list.forEach(x => byId.set(x.id, x))
     return [...byId.values()].sort((x, y) => x.id - y.id)
   })
-  const loadAll = async () => {
+  const [older, setOlder] = useState(true)
+  const loadOlder = async () => {
+    const first = msgs[0]; if (!first) return
+    const el = document.querySelector('main'); const h = el?.scrollHeight || 0
+    const { data } = await sb.from('messages').select('*').lt('id', first.id).order('id', { ascending: false }).limit(200)
+    const l = (data || []) as Msg[]; if (l.length < 200) setOlder(false)
+    atEnd.current = false; add(l)
+    requestAnimationFrame(() => { if (el) el.scrollTop += el.scrollHeight - h })
+  }
+  const loadAll = async (reset = false) => {
     const { data: r } = await sb.from('rooms').select('id').is('members', null).limit(1)
     if (r?.[0]) setRoomId(r[0].id)
     const { data } = await sb.from('messages').select('*').order('id', { ascending: false }).limit(500)
-    const list = ((data || []) as Msg[]).reverse(); setMsgs(list)
+    const list = ((data || []) as Msg[]).reverse()
+    if (reset) { setMsgs(list); setOlder(list.length >= 500) } else add(list) // dociągnięcie nie gubi wczytanych starszych
     loadReacs()
   }
   const loadReacs = async () => {
@@ -288,7 +298,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       c
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
       c.subscribe(st => {
           if (!alive || ch !== c) return
@@ -434,6 +444,40 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   }, [])
   useEffect(() => { const l = msgs[msgs.length - 1]; if (l && typing[l.team]) setTyping(x => { const n = { ...x }; delete n[l.team]; return n }) }, [msgs.length])
   const typers = Object.keys(typing).map(Number)
+  // draft w tle: czy teraz moja kolej (także gdy jestem w zakładce Czat)
+  const [myTurn, setMyTurn] = useState(false)
+  useEffect(() => {
+    if (team <= 0) return
+    const check = async () => {
+      const { data } = await sb.from('drafts').select('teams,mode,cur,status').eq('status', 'live')
+      setMyTurn(((data || []) as any[]).some(d => teamOf(d, d.cur) === team))
+    }
+    check()
+    const c = sb.channel('turn-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: 'drafts' }, check).subscribe()
+    const iv = setInterval(check, 30000)
+    const vis = () => { if (!document.hidden) check() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { sb.removeChannel(c); clearInterval(iv); document.removeEventListener('visibilitychange', vis) }
+  }, [])
+  useEffect(() => {
+    if (!myTurn) return
+    try { navigator.vibrate?.([200, 100, 200]) } catch {}
+    try { // krótki dźwięk
+      const a = new AudioContext(); const o = a.createOscillator(); const g = a.createGain()
+      o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.15, a.currentTime)
+      g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.6); o.start(); o.stop(a.currentTime + 0.6)
+    } catch {}
+    let on = true; document.title = '🏀 Twoja kolej!'
+    const iv = setInterval(() => { on = !on; document.title = on ? '🏀 Twoja kolej!' : 'Czat' }, 1000)
+    return () => { clearInterval(iv); document.title = 'Czat' }
+  }, [myTurn])
+  // kropki na zakładkach: nowe wiadomości (gdy jestem w Drafcie) i nowe picki (gdy jestem w Czacie)
+  const seen = useRef({ chat: 0, draft: 0 })
+  const lastId = (sys: boolean) => { for (let i = msgs.length - 1; i >= 0; i--) if (!!msgs[i].sys === sys) return msgs[i].id; return 0 }
+  if (page === 'chat') seen.current.chat = Math.max(seen.current.chat, lastId(false))
+  if (page === 'draft') seen.current.draft = Math.max(seen.current.draft, lastId(true))
+  const chatDot = page !== 'chat' && msgs.some(m => !m.sys && m.team !== me && m.id > seen.current.chat)
+  const draftDot = myTurn || (page !== 'draft' && msgs.some(m => m.sys && m.id > seen.current.draft))
   useEffect(() => { if (pick !== null) requestAnimationFrame(() => document.getElementById('m' + pick)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) }, [pick])
   const canEdit = (m: Msg) => m.team === me && !m.deleted && !m.sys && Date.now() - Date.parse(m.created_at) < 15 * 60e3
   const del = async (m: Msg) => {
@@ -471,7 +515,9 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     const { data: u } = await sb.auth.getUser()
     const path = `${u.user?.id}/avatar-${crypto.randomUUID()}.jpg`
     const up = await sb.storage.from('photos').upload(path, b, { contentType: 'image/jpeg' }); if (up.error) return ui.alert(up.error.message)
+    const old = NAMES.get(me)?.avatar
     const { error } = await sb.rpc('set_avatar', { p_path: path }); if (error) return ui.alert(error.message)
+    if (old && old.startsWith(u.user?.id + '/')) sb.storage.from('photos').remove([old]) // stare zdjęcie z tego telefonu
     reloadNames()
   }
 
@@ -479,7 +525,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     <div className="app">
       <InAppBar />
       <header>
-        <nav className="tabs"><button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>Czat</button><button className={page === 'draft' ? 'on' : ''} onClick={() => go('draft')}>Draft</button></nav>
+        <nav className="tabs"><button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>Czat{chatDot && <i className="tdot" />}</button><button className={(page === 'draft' ? 'on' : '') + (myTurn ? ' turn' : '')} onClick={() => go('draft')}>Draft{draftDot && <i className="tdot" />}</button></nav>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
@@ -489,6 +535,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
       {page === 'chat' && <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
+        {older && msgs.length >= 200 && <button className="ghost older" onClick={loadOlder}>↑ Wcześniejsze wiadomości</button>}
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
         {msgs.map((m, i) => {
           const mine = m.team === me; const prev = msgs[i - 1]; const next = msgs[i + 1]

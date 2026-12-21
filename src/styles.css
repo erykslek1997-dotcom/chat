@@ -177,3 +177,8 @@ header .tabs{flex:0 0 auto}
 .dlg p{margin:0;font-size:15px;line-height:1.4;white-space:pre-wrap}
 .dlg input{width:100%;box-sizing:border-box}
 .dlgbtns{display:flex;justify-content:flex-end;gap:8px}
+.tabs button{position:relative}
+.tdot{position:absolute;top:3px;right:2px;width:8px;height:8px;border-radius:50%;background:#ef5b5b}
+.tabs button.turn{background:#3b6cf6;color:#fff;animation:blink 1.2s infinite}
+.older{align-self:center;font-size:13px;margin:4px auto 8px}
+.mebtn .nm{white-space:normal;line-height:1.1;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:left}

@@ -489,9 +489,14 @@ end $$;
 -- koniec czasu: może wywołać każdy zalogowany, działa tylko gdy czas naprawdę minął
 create or replace function public.draft_tick(p_id bigint) returns void
 language plpgsql security definer set search_path = public as $$
-declare d drafts; t int; lf int;
 begin
   if not public.in_game() then raise exception 'brak dostępu'; end if;
+  perform public.draft_tick_core(p_id);
+end $$;
+create or replace function public.draft_tick_core(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; t int; lf int;
+begin
   select * into d from drafts where id = p_id for update;
   if d.status <> 'live' or d.clock = 0 or d.turn_at is null then return; end if;
   t := public.draft_team(d, d.cur);
@@ -502,6 +507,17 @@ begin
   insert into draft_picks (draft_id, no, team, skipped) values (p_id, d.cur, t, true);
   perform public.draft_advance(p_id, '#' || t || ': czas minął, tura pominięta · ');
 end $$;
+
+-- serwer sam pilnuje zegara co minutę (pg_cron), nawet gdy nikt nie ma otwartej strony
+create or replace function public.draft_tick_all() returns void
+language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in select id from drafts where status = 'live' and clock > 0 and turn_at is not null loop
+    perform public.draft_tick_core(r.id);
+  end loop;
+end $$;
+revoke all on function public.draft_tick_core(bigint), public.draft_tick_all() from public, anon, authenticated;
 
 -- dobranie pominiętego picka później
 create or replace function public.draft_fill(p_id bigint, p_no int, p_player text) returns void
@@ -1819,4 +1835,12 @@ begin
     update public.messages m set pinned_by = t.alias from public.teams t where m.pinned_by = t.n and m.pinned_by between 1 and 20;
     update public.reactions x set team = t.alias from public.teams t where x.team = t.n and x.team between 1 and 20;
   end if;
+end $$;
+
+-- ===== zegar draftu po stronie serwera: co minutę =====
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('draft-tick', '* * * * *', 'select public.draft_tick_all()');
+exception when others then raise notice 'pg_cron niedostępny: %', sqlerrm;
 end $$;
