@@ -570,7 +570,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       </header>
       {page === 'picks' && <Draft me={team} />}
       {page === 'roster' && <Rosters me={team} />}
-      {page === 'board' && <div className="empty"><b>Board</b><span>Lista dostępnych graczy pojawi się tu przed draftem.</span></div>}
+      {page === 'board' && <div className="empty"><i>⭐</i><b>Board</b><span>Lista dostępnych graczy pojawi się tu przed draftem.</span></div>}
       {page === 'chat' && pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
@@ -692,10 +692,10 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       )}
       {sheet === 'admin' && <Admin onClose={() => setSheet('')} />}
       <nav className="tabbar">
-        <button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>Czat<Badge v={chatN} /></button>
-        <button className={page === 'picks' ? 'on' : ''} onClick={() => go('picks')}>Draft{myTurn ? <span className="turnDot" /> : <Badge v={n('picks')} />}</button>
-        <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}>Składy<Badge v={n('roster')} /></button>
-        <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}>Board</button>
+        <button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}><i>💬</i>Czat<Badge v={chatN} /></button>
+        <button className={page === 'picks' ? 'on' : ''} onClick={() => go('picks')}><i>🏀</i>Draft{myTurn ? <span className="turnDot" /> : <Badge v={n('picks')} />}</button>
+        <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}><i>📋</i>Składy<Badge v={n('roster')} /></button>
+        <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}><i>⭐</i>Board</button>
       </nav>
     </div>
   )

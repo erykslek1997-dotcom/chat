@@ -81,7 +81,7 @@ function Saved() {
   const [on, setOn] = useState(0)
   useEffect(() => { flash = () => setOn(Date.now()); return () => { flash = null } }, [])
   useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(0), 1500); return () => clearTimeout(t) }, [on])
-  return on ? <div className="saved">Zapisano</div> : null
+  return on ? <div className="saved">✓ zapisano</div> : null
 }
 const enter = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()
 export const short = (n: string) => { const w = n.replace(/\s*\*?\s*\d{2}\s*-\s*\d{1,2}\s*$/, '').trim().split(/\s+/); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0] }
@@ -196,7 +196,7 @@ function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots
               <th className="rn"><span className="pc">{pos}</span></th>
               <td>{editing !== pi && !locked ? <div className="rchips" onClick={() => setEditing(pi)}>
                 {parseLine(val(pi)).map((x, k) => <span key={k} className="rc">{x.p}{x.m != null && <b>{x.m}</b>}</span>)}
-                {!val(pi) && <span className="rc add">dodaj</span>}</div>
+                {!val(pi) && <span className="rc add">＋ dodaj</span>}</div>
               : locked ? <div className="rchips">{parseLine(val(pi)).map((x, k) => <span key={k} className="rc">{x.p}{x.m != null && <b>{x.m}</b>}</span>)}</div>
               : <textarea className="rline" autoFocus rows={1} disabled={locked} value={val(pi)}
                 ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' } }}
