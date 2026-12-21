@@ -97,7 +97,9 @@ export default function Draft({ me }: { me: number }) {
     return <>
       <td className="lp">{k}</td>
       <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} onClick={click}>
-        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur ? '⏳' : ''}</td>
+        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur && myTurn && !admin ? <form onSubmit={pick} className="inpick">
+          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} placeholder="wpisz i Enter" className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
+          : isCur ? '⏳' : ''}</td>
       <td className="at">{p && !p.skipped ? hhmm(p.at) + (p.from_list ? '*' : '') : ''}</td>
     </>
   }
@@ -116,11 +118,6 @@ export default function Draft({ me }: { me: number }) {
             {left !== null && <b className={left < 60 ? 'low' : ''}>⏱ {fmt(left)}</b>}
           </div>}
         </div>
-        {myTurn && <form className="dpick" onSubmit={pick}>
-          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} placeholder="Wpisz zawodnika…" />
-          <button disabled={!txt.trim()}>Wybieram</button>
-          {txt.trim() && taken.has(txt.trim().toLowerCase()) && <p className="err">Ten zawodnik jest już wybrany.</p>}
-        </form>}
         {me > 0 && d.clock > 0 && <p className="muted small">Twój czas: {fmt(cur === me && left !== null ? left : bank(me))}</p>}
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)

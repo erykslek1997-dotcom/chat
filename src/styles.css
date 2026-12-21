@@ -275,3 +275,7 @@ header .mebtn{margin-left:0}
 .rhead{margin:14px 12px 6px;font-size:14px;letter-spacing:.06em;color:#9aa0a6}
 .rtab td.sum{padding:8px!important;text-align:right;white-space:nowrap;font-weight:700}
 .rtab textarea.rline{width:100%;box-sizing:border-box;background:transparent;border:0;color:#e8eaed;padding:8px;font:14px Roboto,Arial,sans-serif;resize:none;overflow:hidden;display:block}.rtab textarea.rline:focus{outline:2px solid #8ab4f8;outline-offset:-2px;background:#0d2240}
+.inpick input{background:transparent;border:0;border-radius:0;padding:0;font-size:inherit;color:#fff;width:100%;min-width:120px}
+.inpick input:focus{outline:none;border:0}
+.inpick input.dup{color:#ef5b5b}
+.inpick input::placeholder{color:#9aa0a6}
