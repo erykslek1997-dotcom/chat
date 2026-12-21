@@ -136,3 +136,39 @@ button.link{font-size:13px;padding:4px 8px}
 .line.wrap{flex-wrap:wrap;align-items:center}
 .small{font-size:12px}
 .draft>*{flex-shrink:0}
+/* Messenger */
+.av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;object-fit:cover;color:#fff;font-weight:700;flex-shrink:0;background:#3a4256;letter-spacing:-.02em}
+.av.adm{background:#f2b94b;color:#1a1300}
+.mebtn{display:flex;align-items:center;gap:6px;background:#1a2030;border-radius:999px;padding:3px 10px 3px 3px;max-width:46vw;font-size:13px;color:inherit}
+.mebtn .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mebtn .off{color:#f2b94b;font-size:11px}
+.mline{display:flex;align-items:flex-end;gap:6px;position:relative;max-width:100%}
+.row.mine .mline{justify-content:flex-end}
+.avslot{width:28px;flex-shrink:0;display:flex}
+.row:not(.last){margin-bottom:-4px}
+.row:not(.mine) .bubble{border-radius:18px 18px 18px 18px}
+.row:not(.mine):not(.first) .bubble{border-top-left-radius:6px}
+.row:not(.mine):not(.last) .bubble{border-bottom-left-radius:6px}
+.row.mine .bubble{border-radius:18px}
+.row.mine:not(.first) .bubble{border-top-right-radius:6px}
+.row.mine:not(.last) .bubble{border-bottom-right-radius:6px}
+.row:not(.mine) .name{margin-left:36px}
+.row:not(.mine) .reacs,.row:not(.mine) .quick{margin-left:34px}
+.bubble{transition:transform .15s ease;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.bubble.del{background:transparent!important;border:1px solid #2a3346;color:#7b849a}
+.swipehint{position:absolute;left:4px;bottom:8px;font-size:18px;color:#8a93a6}
+.typing{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#8a93a6;padding:2px 14px 4px}
+.dots{display:inline-flex;gap:3px;background:#1f2633;border-radius:12px;padding:6px 8px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#8a93a6;animation:blink 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+.profile{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:8px 0}
+.profile b{font-size:20px}
+.pw .nk{display:flex;align-items:center;gap:6px}
+main{scroll-behavior:smooth;overscroll-behavior:contain}
+.row{animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+header .tabs{flex:0 0 auto}
+.mebtn{flex:1;min-width:0;max-width:none;margin-left:auto}
+.mebtn .off{width:8px;height:8px;border-radius:50%;background:#f2b94b;flex-shrink:0;animation:blink 1.2s infinite}
+.tabs button{padding:6px 10px}

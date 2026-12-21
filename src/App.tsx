@@ -3,7 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import Draft from './Draft'
 
-type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean }
+type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
 
 const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
@@ -52,7 +52,25 @@ function InAppBar() {
   if (!inApp || hide) return null
   return <div className="inapp"><span>Otwierasz czat w przeglądarce Messengera — tu może Cię wylogowywać. Wybierz <b>⋯ → Otwórz w Safari/Chrome</b>.</span><button className="ghost" onClick={() => setHide(true)}>✕</button></div>
 }
-const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
+// nazwy w czacie: alias → losowa nazwa i zdjęcie (bez numeru zespołu z draftu)
+let NAMES = new Map<number, { nick: string; avatar: string | null }>()
+const who = (t: number) => (t === 0 ? 'Admin' : NAMES.size === 0 ? `Zespół ${t}` : NAMES.get(t)?.nick || 'Ktoś')
+const COLORS = ['#e66b5b', '#e8a23b', '#57b46b', '#3fa7d6', '#7d6be0', '#d35fb7', '#4fb3a5', '#c9884a']
+function Av({ t, s = 28 }: { t: number; s?: number }) {
+  const st = { width: s, height: s, fontSize: Math.round(s * 0.4) }
+  if (t === 0) return <span className="av adm" style={st}>A</span>
+  const n = NAMES.get(t)
+  if (n?.avatar) return <img className="av" src={photoUrl(n.avatar)} style={st} alt="" />
+  const ini = (n?.nick || '?').replace(/^Le(?=\p{Lu})/u, '').split(' ').map(w => w[0]).join('').slice(0, 2)
+  return <span className="av" style={{ ...st, background: COLORS[t % 8] }}>{ini}</span>
+}
+// zdjęcie profilowe: kwadrat 256 px
+async function square(f: File): Promise<Blob> {
+  const img = await createImageBitmap(f); const z = Math.min(img.width, img.height)
+  const c = document.createElement('canvas'); c.width = c.height = 256
+  c.getContext('2d')!.drawImage(img, (img.width - z) / 2, (img.height - z) / 2, z, z, 0, 0, 256, 256)
+  return await new Promise(r => c.toBlob(b => r(b!), 'image/jpeg', 0.85))
+}
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
 export default function App() {
@@ -181,7 +199,27 @@ const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getI
 type Reac = { message_id: number; team: number; emoji: string }
 type Out = { key: string; body: string; ann: boolean; reply: number | null; file?: Blob; preview?: string; failed?: boolean }
 
-function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked: () => void }) {
+function Chat({ me: team, onOut, onKicked }: { me: number; onOut: () => void; onKicked: () => void }) {
+  const [id, setId] = useState<number | null>(team === 0 ? 0 : null)
+  const [nv, setNv] = useState(0)
+  const loadNames = async () => {
+    const [n, c] = await Promise.all([sb.rpc('team_names'), sb.rpc('chat_id')])
+    if (!n.error && n.data) { NAMES = new Map((n.data as any[]).map(x => [x.alias, { nick: x.nick, avatar: x.avatar }])); setNv(v => v + 1) }
+    if (!c.error && typeof c.data === 'number') setId(c.data)
+    else if (c.error && /chat_id/.test(c.error.message)) setId(team) // stara baza bez nazw
+    else if (c.error) setTimeout(loadNames, 3000)
+  }
+  useEffect(() => {
+    loadNames(); const iv = setInterval(loadNames, 60000)
+    const vis = () => { if (!document.hidden) loadNames() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', vis) }
+  }, [])
+  if (id === null) return <div className="center muted">Łączenie…</div>
+  return <ChatInner me={id} team={team} nv={nv} reloadNames={loadNames} onOut={onOut} onKicked={onKicked} />
+}
+
+function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; team: number; nv: number; reloadNames: () => void; onOut: () => void; onKicked: () => void }) {
   const admin = me === 0
   const [roomId, setRoomId] = useState('')
   const [live, setLive] = useState(true)
@@ -190,7 +228,11 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
-  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick'>('')
+  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick' | 'profile'>('')
+  const [editing, setEditing] = useState<Msg | null>(null)
+  const [typing, setTyping] = useState<Record<number, number>>({})
+  const chRef = useRef<RealtimeChannel | null>(null)
+  const lastTyped = useRef(0)
   const [QUICK, setQuick] = useState(readQuick)
   const [slot, setSlot] = useState(0)
   const [more, setMore] = useState<number | null>(null)
@@ -243,7 +285,9 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
-        .subscribe(st => {
+        .on('broadcast', { event: 'typing' }, p => { const i = (p.payload as any)?.id; if (typeof i === 'number' && i !== me) setTyping(x => ({ ...x, [i]: Date.now() + 4000 })) })
+      chRef.current = c
+      c.subscribe(st => {
           if (!alive || ch !== c) return
           if (st === 'SUBSCRIBED') { setLive(true); loadAll() }
           else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
@@ -258,8 +302,8 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       // i nie da się zalogować zapamiętanym hasłem
       const w = await whoAmI()
       if (!w.ok) return
-      if (w.team === me) { misses = 0; return }
-      if (w.team === null && me !== 0 && (await relogin()) === me) { misses = 0; connect(); return }
+      if (w.team === team) { misses = 0; return }
+      if (w.team === null && team !== 0 && (await relogin()) === team) { misses = 0; connect(); return }
       if (++misses >= 2) onKicked()
     }
     const iv = setInterval(check, 30000)
@@ -317,8 +361,16 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
     if (data) add([data as Msg])
     setOut(o => o.filter(x => x.key !== key))
   }
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault(); const b = text.trim(); if (!b || !roomId) return
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); const b = text.trim()
+    if (editing) {
+      if (!b && !editing.image) return
+      const m = editing; setEditing(null); setText(''); setEmo(false)
+      add([{ ...m, body: b, edited_at: new Date().toISOString() }])
+      const { error } = await sb.rpc('edit_msg', { p_id: m.id, p_body: b }); if (error) { alert(error.message); add([m]) }
+      return
+    }
+    if (!b || !roomId) return
     setText(''); setEmo(false); send(b, admin && ann, reply?.id ?? null); setAnn(false); setReply(null)
   }
   const react = async (id: number, emoji: string) => {
@@ -338,7 +390,7 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   const pinnedAll = msgs.filter(m => m.pinned)
   const quote = (id?: number | null) => {
     if (!id) return null; const q = byId.get(id)
-    return <div className="quote" onClick={ev => { ev.stopPropagation(); jump(id) }}><b>{q ? who(q.team) : ''}</b>{q ? <Txt t={short(q.body)} /> : 'wiadomość usunięta'}</div>
+    return <div className="quote" onClick={ev => { ev.stopPropagation(); jump(id) }}><b>{q ? who(q.team) : ''}</b>{q && !q.deleted ? <Txt t={short(q.body)} /> : 'wiadomość usunięta'}</div>
   }
   const actions = (m: Msg) => (
     <div className="quick" onClick={ev => ev.stopPropagation()}>
@@ -347,6 +399,8 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
       <span className="sep" />
       <button title="Odpowiedz" onClick={() => { setReply(m); setPick(null); inRef.current?.focus() }}>↩︎</button>
       <button title={myPins.includes(m.id) ? 'Odepnij u mnie' : 'Przypnij dla mnie'} className={myPins.includes(m.id) ? 'on' : ''} onClick={() => { toggleMyPin(m.id); setPick(null) }}>🔖</button>
+      {canEdit(m) && <button title="Edytuj" onClick={() => { setReply(null); setEditing(m); setText(m.body); setPick(null); inRef.current?.focus() }}>✏️</button>}
+      {m.team === me && !m.sys && <button title="Usuń" onClick={() => del(m)}>🗑</button>}
       {(!m.pinned || admin || m.pinned_by === me) && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) alert(error.message) }}>📌</button>}
     </div>
   )
@@ -362,25 +416,77 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   }
   const pic = (src: string) => <img className="photo" src={src} alt="" loading="lazy" onClick={ev => { ev.stopPropagation(); setView(src) }} />
   const insertEmoji = (e: string) => { setText(t => (t + e).slice(0, 500)); inRef.current?.focus() }
+  const typed = (v: string) => {
+    setText(v)
+    if (v && Date.now() - lastTyped.current > 2500) { lastTyped.current = Date.now(); chRef.current?.send({ type: 'broadcast', event: 'typing', payload: { id: me } }) }
+  }
+  useEffect(() => { // "pisze…" znika po 4 s; nowa wiadomość od kogoś kasuje jego "pisze…"
+    const iv = setInterval(() => setTyping(x => { const n = Object.fromEntries(Object.entries(x).filter(([, t]) => t > Date.now())); return Object.keys(n).length === Object.keys(x).length ? x : n }), 1000)
+    return () => clearInterval(iv)
+  }, [])
+  useEffect(() => { const l = msgs[msgs.length - 1]; if (l && typing[l.team]) setTyping(x => { const n = { ...x }; delete n[l.team]; return n }) }, [msgs.length])
+  const typers = Object.keys(typing).map(Number)
+  useEffect(() => { if (pick !== null) requestAnimationFrame(() => document.getElementById('m' + pick)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) }, [pick])
+  const canEdit = (m: Msg) => m.team === me && !m.deleted && !m.sys && Date.now() - Date.parse(m.created_at) < 15 * 60e3
+  const del = async (m: Msg) => {
+    setPick(null); if (!confirm('Usunąć wiadomość? Zostanie „wiadomość usunięta”.')) return
+    add([{ ...m, body: '', image: null, deleted: true, pinned: false }])
+    const { data, error } = await sb.rpc('delete_msg', { p_id: m.id }); if (error) { alert(error.message); add([m]); return }
+    if (data) sb.storage.from('photos').remove([data as string])
+  }
+  // gesty jak w Messengerze: przytrzymaj = reakcje, przesuń w prawo = odpowiedz
+  const gest = useRef<{ x: number; y: number; moved: boolean; timer?: number } | null>(null)
+  const [swipe, setSwipe] = useState<{ id: number; dx: number } | null>(null)
+  const swipeRef = useRef(swipe); swipeRef.current = swipe
+  const press = (m: Msg) => m.deleted ? {} : ({
+    onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); if (gest.current?.moved) return; setPick(pick === m.id ? null : m.id) },
+    onContextMenu: (ev: React.MouseEvent) => { ev.preventDefault(); setPick(m.id) },
+    onTouchStart: (ev: React.TouchEvent) => {
+      const t = ev.touches[0]; const g = { x: t.clientX, y: t.clientY, moved: false, timer: 0 }; gest.current = g
+      g.timer = window.setTimeout(() => { if (!g.moved) { g.moved = true; navigator.vibrate?.(12); setPick(m.id) } }, 420)
+    },
+    onTouchMove: (ev: React.TouchEvent) => {
+      const g = gest.current; if (!g) return; const t = ev.touches[0]; const dx = t.clientX - g.x, dy = t.clientY - g.y
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { clearTimeout(g.timer); g.moved = true; if (swipeRef.current) setSwipe(null); return }
+      if (dx > 8) { clearTimeout(g.timer); g.moved = true; setSwipe({ id: m.id, dx: Math.min(dx, 80) }) }
+    },
+    onTouchEnd: () => {
+      const g = gest.current; if (g) clearTimeout(g.timer)
+      if (swipeRef.current && swipeRef.current.dx >= 60) { navigator.vibrate?.(8); setEditing(null); setReply(m); inRef.current?.focus() }
+      setSwipe(null); setTimeout(() => { if (gest.current === g) gest.current = null }, 60)
+    },
+  })
+  const profFile = useRef<HTMLInputElement>(null)
+  const setPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
+    const b = await square(f).catch(() => null); if (!b) return alert('Nie mogę odczytać zdjęcia.')
+    const { data: u } = await sb.auth.getUser()
+    const path = `${u.user?.id}/avatar-${crypto.randomUUID()}.jpg`
+    const up = await sb.storage.from('photos').upload(path, b, { contentType: 'image/jpeg' }); if (up.error) return alert(up.error.message)
+    const { error } = await sb.rpc('set_avatar', { p_path: path }); if (error) return alert(error.message)
+    reloadNames()
+  }
 
   return (
     <div className="app">
       <InAppBar />
       <header>
         <nav className="tabs"><button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>Czat</button><button className={page === 'draft' ? 'on' : ''} onClick={() => go('draft')}>Draft</button></nav>
-        <span className="me">{!live && <span className="off">łączenie… </span>}{who(me)}</span>
+        <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
-      {page === 'draft' && <Draft me={me} />}
+      {page === 'draft' && <Draft me={team} />}
       {page === 'chat' && pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
       {page === 'chat' && <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
         {msgs.map((m, i) => {
-          const mine = m.team === me; const prev = msgs[i - 1]
-          const showName = !mine && (!prev || prev.team !== m.team || prev.ann)
+          const mine = m.team === me; const prev = msgs[i - 1]; const next = msgs[i + 1]
+          const brk = (a?: Msg, b?: Msg) => !a || !b || a.team !== b.team || !!a.ann || !!a.sys || !!b.ann || !!b.sys || Date.parse(b.created_at) - Date.parse(a.created_at) > 5 * 60e3
+          const first = brk(prev, m), last = brk(m, next)
+          const showName = !mine && first
           const rs = reacFor(m.id)
           const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
             <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); setWhoMsg(m.id) }}><E e={e} />{ts.length > 1 && <small>{ts.length}</small>}</button>
@@ -390,9 +496,15 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
           if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('draft')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
           if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
           return (
-            <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (flash === m.id ? ' flash' : '')}>
+            <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>
               {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
-              <div className="bubble" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /><time>{marks}{hhmm(m.created_at)}</time></div>
+              <div className="mline">
+                {!mine && <span className="avslot">{last && <Av t={m.team} />}</span>}
+                {swipe?.id === m.id && <span className="swipehint" style={{ opacity: swipe.dx / 60 }}>↩︎</span>}
+                <div className={'bubble' + (m.deleted ? ' del' : '')} style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} {...press(m)}>
+                  {m.deleted ? <i>wiadomość usunięta</i> : <>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /></>}
+                  <time>{marks}{m.edited_at && !m.deleted ? 'edytowano · ' : ''}{hhmm(m.created_at)}</time></div>
+              </div>
               {picker}{reactBar}
             </div>
           )
@@ -406,6 +518,8 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         <div ref={endRef} />
       </main>
 
+      {typers.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span>{typers.map(who).join(', ')} {typers.length > 1 ? 'piszą' : 'pisze'}…</div>}
+      {editing && <div className="replying"><div><small>Edytujesz wiadomość</small><Txt t={short(editing.body)} /></div><button className="ghost" onClick={() => { setEditing(null); setText('') }}>✕</button></div>}
       {reply && <div className="replying"><div><small>Odpowiedź do: {who(reply.team)}</small><Txt t={short(reply.body)} /></div><button className="ghost" onClick={() => setReply(null)}>✕</button></div>}
       {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}><E e={e} /></button>)}</div>}
       <form className="compose" onSubmit={submit}>
@@ -413,15 +527,28 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
         <button type="button" className="annbtn" onClick={() => fileRef.current?.click()} aria-label="Zdjęcie">📷</button>
         <button type="button" className={'annbtn' + (emo ? ' on2' : '')} onClick={() => setEmo(v => !v)} aria-label="Emotki">🙂</button>
-        <input ref={inRef} value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder={ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
-        <button disabled={!text.trim()}>➤</button>
+        <input ref={inRef} value={text} maxLength={500} onChange={e => typed(e.target.value)} placeholder={editing ? 'Popraw wiadomość…' : ann ? 'Ogłoszenie…' : 'Wiadomość…'} />
+        <button disabled={!text.trim() && !editing?.image}>{editing ? '✓' : '➤'}</button>
       </form></>}
 
       {sheet === 'menu' && (
         <Sheet onClose={() => setSheet('')} title="Menu">
+          {!admin && <button className="item" onClick={() => setSheet('profile')}><span><b>Mój profil</b><small>{who(me)}</small></span></button>}
           <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
+        </Sheet>
+      )}
+      {sheet === 'profile' && (
+        <Sheet onClose={() => setSheet('')} title="Mój profil">
+          <div className="profile">
+            <Av t={me} s={96} />
+            <b>{who(me)}</b>
+            <p className="muted">Nazwę wylosował system — tak widzą Cię inni. Numer zespołu z draftu zna tylko serwer{team > 0 ? ` (Twój: #${team})` : ''}.</p>
+            <input ref={profFile} type="file" accept="image/*" hidden onChange={setPhoto} />
+            <button onClick={() => profFile.current?.click()}>📷 {NAMES.get(me)?.avatar ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}</button>
+            {NAMES.get(me)?.avatar && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('set_avatar', { p_path: null }); if (error) alert(error.message); else reloadNames() }}>Usuń zdjęcie</button>}
+          </div>
         </Sheet>
       )}
       {view && <div className="viewer" onClick={() => setView('')}><img src={view} alt="" /></div>}
@@ -489,8 +616,10 @@ function Admin({ onClose }: { onClose: () => void }) {
   const [pw, setPw] = useState<{ n: number | null; pass: string }[]>([])
   const [show, setShow] = useState(false)
   const [count, setCount] = useState(8)
+  const [names, setNames] = useState<{ n: number | null; alias: number; nick: string }[]>([])
   const load = async () => {
-    const [{ data: s }, { data: p }] = await Promise.all([sb.rpc('admin_state'), sb.rpc('admin_passwords')])
+    const [{ data: s }, { data: p }, { data: nm }] = await Promise.all([sb.rpc('admin_state'), sb.rpc('admin_passwords'), sb.rpc('admin_names')])
+    setNames((nm || []) as any)
     const s0 = (s as any[])?.[0]; if (s0) { setSt(s0); setCount(s0.teams) }
     setPw((p || []) as any)
   }
@@ -513,6 +642,12 @@ function Admin({ onClose }: { onClose: () => void }) {
         <label className="check"><input type="checkbox" checked={!!st?.anon} onChange={e => call('admin_set_anon', { p_anon: e.target.checked })} />
           Gram z wami (nie pokazuj mi, które hasło jest czyje)</label>
       </section>
+
+      {names.length > 0 && <section>
+        <h3>Nazwy w czacie</h3>
+        <p className="muted">{st?.anon ? 'Tryb „Gram z wami”: bez numerów zespołów.' : 'Kto jest kim — widzisz tylko Ty.'} Nowe nazwy losują się przy „Nowe hasła”.</p>
+        <div className="pw">{names.map(x => <div key={x.alias}><span>{x.n ? '#' + x.n : '•'}</span><span className="nk"><Av t={x.alias} s={22} /> {x.nick}</span></div>)}</div>
+      </section>}
 
       <section>
         <h3>Losowanie</h3>
