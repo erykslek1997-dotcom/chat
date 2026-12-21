@@ -1830,6 +1830,40 @@ end $$;
 do $$ begin alter publication supabase_realtime add table public.sheets; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.sheet_cells; exception when duplicate_object then null; end $$;
 
+-- ===== rotacje: każdy może edytować każdą (do terminu ustawionego przez admina) =====
+alter table public.drafts add column if not exists rot_lock timestamptz;
+create table if not exists public.rotations (
+  draft_id bigint not null references public.drafts (id) on delete cascade,
+  team int not null,
+  idx int not null check (idx between 0 and 19), -- 0-4 pierwsza piątka (PG SG SF PF C), dalej ławka
+  player text check (char_length(player) <= 60),
+  minutes int check (minutes between 0 and 48),
+  at timestamptz not null default now(),
+  primary key (draft_id, team, idx)
+);
+alter table public.rotations enable row level security;
+drop policy if exists rotations_read on public.rotations;
+create policy rotations_read on public.rotations for select to authenticated using (public.in_game());
+
+create or replace function public.rot_set(p_draft bigint, p_team int, p_idx int, p_player text, p_min int) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; pl text := nullif(left(trim(coalesce(p_player, '')), 60), '');
+begin
+  if not public.in_game() then raise exception 'brak dostępu'; end if;
+  select * into d from drafts where id = p_draft;
+  if d.id is null or p_team < 1 or p_team > d.teams or p_idx < 0 or p_idx > 19 then raise exception 'zła rotacja'; end if;
+  if d.rot_lock is not null and now() >= d.rot_lock and not public.is_admin() then raise exception 'Rotacje są już zablokowane.'; end if;
+  if pl is null and p_min is null then delete from rotations where draft_id = p_draft and team = p_team and idx = p_idx;
+  else insert into rotations (draft_id, team, idx, player, minutes, at) values (p_draft, p_team, p_idx, pl, least(48, greatest(0, p_min)), now())
+         on conflict (draft_id, team, idx) do update set player = excluded.player, minutes = excluded.minutes, at = now(); end if;
+end $$;
+
+create or replace function public.rot_lock(p_draft bigint, p_at timestamptz) returns void
+language plpgsql security definer set search_path = public as $$
+begin perform public.need_admin(); update drafts set rot_lock = p_at where id = p_draft; end $$;
+
+do $$ begin alter publication supabase_realtime add table public.rotations; exception when duplicate_object then null; end $$;
+
 -- ===== start =====
 -- ===== zabezpieczenia =====
 -- nieudane logowania: limit na sesję i na adres IP
@@ -1889,7 +1923,7 @@ create trigger messages_limit before insert on public.messages for each row exec
 revoke all on all tables in schema public from anon;
 revoke insert, update, delete, truncate, references, trigger on all tables in schema public from authenticated;
 revoke select on public.config, public.name_words, public.teams, public.admins, public.owners, public.team_members, public.login_fails, public.draft_wish from authenticated;
-grant select on public.rooms, public.messages, public.reactions, public.drafts, public.draft_picks, public.draft_clock, public.sheets, public.sheet_cells to authenticated;
+grant select on public.rooms, public.messages, public.reactions, public.drafts, public.draft_picks, public.draft_clock, public.sheets, public.sheet_cells, public.rotations to authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.is_admin(), public.my_team(), public.is_owner(), public.can_see(public.rooms),
@@ -1904,7 +1938,8 @@ grant execute on function
   public.chat_id(), public.team_names(), public.my_nick(), public.admin_names(), public.set_avatar(text),
   public.edit_msg(bigint, text), public.delete_msg(bigint),
   public.sheet_create(text), public.sheet_rename(bigint, text), public.sheet_delete(bigint), public.sheet_move(bigint, int),
-  public.sheet_grow(bigint, int, int), public.sheet_set(bigint, int, int, text)
+  public.sheet_grow(bigint, int, int), public.sheet_set(bigint, int, int, text),
+  public.rot_set(bigint, int, int, text, int), public.rot_lock(bigint, timestamptz)
 to authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
 
