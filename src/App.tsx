@@ -285,8 +285,6 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
-        .on('broadcast', { event: 'typing' }, p => { const i = (p.payload as any)?.id; if (typeof i === 'number' && i !== me) setTyping(x => ({ ...x, [i]: Date.now() + 4000 })) })
-      chRef.current = c
       c.subscribe(st => {
           if (!alive || ch !== c) return
           if (st === 'SUBSCRIBED') { setLive(true); loadAll() }
@@ -296,6 +294,11 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         })
     }
     connect()
+    // "pisze…": wspólny kanał dla wszystkich (sama nazwa w czacie, bez numeru zespołu)
+    const ty = sb.channel('czat-typing')
+      .on('broadcast', { event: 'typing' }, p => { const i = (p.payload as any)?.id; if (typeof i === 'number' && i !== me) setTyping(x => ({ ...x, [i]: Date.now() + 4000 })) })
+      .subscribe()
+    chRef.current = ty
     let misses = 0
     const check = async () => {
       // wyloguj tylko, gdy serwer DWA RAZY z rzędu odpowie, że nie jesteś już tym zespołem
@@ -314,7 +317,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     }
     document.addEventListener('visibilitychange', vis)
     window.addEventListener('online', vis)
-    return () => { alive = false; if (ch) sb.removeChannel(ch); clearInterval(iv); clearTimeout(retry); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis) }
+    return () => { alive = false; sb.removeChannel(ty); if (ch) sb.removeChannel(ch); clearInterval(iv); clearTimeout(retry); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis) }
   }, [])
 
   useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
