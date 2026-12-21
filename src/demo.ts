@@ -117,7 +117,14 @@ if (DEMO) {
     return new Response(head ? null : JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `0-${rows.length}/${head ? 0 : rows.length}` } })
   }
   // realtime nie jest potrzebne — zamiast tego odświeżamy co kilka sekund
+  // połączenie "na żywo" do bazy zastępujemy atrapą, która nigdzie się nie łączy
   const RealWS = window.WebSocket
-  window.WebSocket = class extends RealWS { constructor(u: string | URL, p?: string | string[]) { super(String(u).includes('supabase.co') ? 'wss://invalid.localhost' : u, p) } } as typeof WebSocket
+  class FakeWS extends EventTarget {
+    readyState = 3; onopen = null; onclose = null; onerror = null; onmessage = null; url = ''; protocol = ''; binaryType = 'blob'
+    send() { /* nic */ } close() { /* nic */ }
+  }
+  window.WebSocket = function (u: string | URL, p?: string | string[]) {
+    return String(u).includes('supabase.co') ? new FakeWS() : new RealWS(u, p)
+  } as unknown as typeof WebSocket
   setInterval(refresh, 5000)
 }
