@@ -1774,6 +1774,7 @@ create table if not exists public.sheet_cells (
   v text not null check (char_length(v) between 1 and 500),
   primary key (sheet_id, r, c)
 );
+alter table public.sheet_cells add column if not exists at timestamptz not null default now(); -- do licznika nowych zmian
 alter table public.sheets enable row level security;
 alter table public.sheet_cells enable row level security;
 drop policy if exists sheets_read on public.sheets;
@@ -1822,7 +1823,8 @@ begin
   select * into s from sheets where id = p_id;
   if s.id is null or p_r < 0 or p_c < 0 or p_r >= s.nrows or p_c >= s.ncols then raise exception 'zła komórka'; end if;
   if trim(v) = '' then delete from sheet_cells where sheet_id = p_id and r = p_r and c = p_c;
-  else insert into sheet_cells values (p_id, p_r, p_c, v) on conflict (sheet_id, r, c) do update set v = excluded.v; end if;
+  else insert into sheet_cells (sheet_id, r, c, v, at) values (p_id, p_r, p_c, v, now())
+         on conflict (sheet_id, r, c) do update set v = excluded.v, at = now(); end if;
 end $$;
 
 do $$ begin alter publication supabase_realtime add table public.sheets; exception when duplicate_object then null; end $$;

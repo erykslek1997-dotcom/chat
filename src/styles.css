@@ -220,3 +220,14 @@ header .tabs{flex:0 0 auto}
 .board td.skip{color:#f28b82}
 .board tr.curRow th.pos{background:#2a3e5c}
 .board tr.meRow th.pos{color:#8ab4f8}
+/* karty u góry z licznikami */
+.cards{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;border-bottom:1px solid #222a3a;background:#0f1115;flex-shrink:0;scrollbar-width:none}
+.cards::-webkit-scrollbar{display:none}
+.cards button{position:relative;background:#1a2030;color:#c9d0de;border:1px solid #273042;border-radius:12px;padding:8px 14px;font-size:14px;white-space:nowrap;flex-shrink:0;display:flex;align-items:center;gap:6px}
+.cards button.on{background:#e8eefc;color:#0f1a33;border-color:#e8eefc;font-weight:600}
+.cards button.turn{background:#3b6cf6;color:#fff;border-color:#3b6cf6;animation:blink 1.2s infinite}
+.cards .addcard{font-size:18px;padding:4px 14px}
+.cards .caret{font-size:11px}
+.badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef3b3b;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px #0f1115}
+.cards{padding-top:10px}
+header .mebtn{margin-left:0}

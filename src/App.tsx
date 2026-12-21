@@ -3,7 +3,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
 import { teamOf } from './Draft'
-import Book from './Sheets'
+import { Sheet as Grid, SheetMenu, type Sh } from './Sheets'
+import Draft from './Draft'
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
@@ -230,8 +231,10 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const admin = me === 0
   const [roomId, setRoomId] = useState('')
   const [live, setLive] = useState(true)
-  const [page, setPage] = useState<'chat' | 'draft'>(() => { try { return (localStorage.getItem('czat.page') as any) || 'chat' } catch { return 'chat' } })
-  const go = (p: 'chat' | 'draft') => { setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
+  // karty u góry: 'chat' | 'picks' | 's<id arkusza>'
+  const [page, setPage] = useState<string>(() => { try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p } catch { return 'chat' } })
+  const [tabMenu, setTabMenu] = useState(false)
+  const go = (p: string) => { setTabMenu(false); setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
@@ -473,13 +476,55 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     const iv = setInterval(() => { on = !on; document.title = on ? '🏀 Twoja kolej!' : 'Czat' }, 1000)
     return () => { clearInterval(iv); document.title = 'Czat' }
   }, [myTurn])
-  // kropki na zakładkach: nowe wiadomości (gdy jestem w Drafcie) i nowe picki (gdy jestem w Czacie)
-  const seen = useRef({ chat: 0, draft: 0 })
-  const lastId = (sys: boolean) => { for (let i = msgs.length - 1; i >= 0; i--) if (!!msgs[i].sys === sys) return msgs[i].id; return 0 }
-  if (page === 'chat') seen.current.chat = Math.max(seen.current.chat, lastId(false))
-  if (page === 'draft') seen.current.draft = Math.max(seen.current.draft, lastId(true))
-  const chatDot = page !== 'chat' && msgs.some(m => !m.sys && m.team !== me && m.id > seen.current.chat)
-  const draftDot = myTurn || (page !== 'draft' && msgs.some(m => m.sys && m.id > seen.current.draft))
+  // ===== karty z licznikami nieprzeczytanych (zapamiętane w telefonie) =====
+  const SEEN = 'czat.seen.' + me + '.'
+  const getSeen = (k: string) => { try { return localStorage.getItem(SEEN + k) } catch { return null } }
+  const putSeen = (k: string, v: string) => { try { localStorage.setItem(SEEN + k, v) } catch {} }
+  const nowIso = () => new Date().toISOString()
+  const [sheets, setSheets] = useState<Sh[]>([])
+  const [badge, setBadge] = useState<Record<string, number>>({})
+  const [seenChat, setSeenChat] = useState<number>(() => +(getSeen('chat') || 0))
+  const lastOther = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (!msgs[i].sys) return msgs[i].id; return 0 })()
+  useEffect(() => { // pierwsze uruchomienie: nie liczymy całej historii
+    if (!getSeen('chat') && lastOther) { putSeen('chat', String(lastOther)); setSeenChat(lastOther) }
+  }, [lastOther])
+  useEffect(() => {
+    if (page === 'chat' && !document.hidden && lastOther > seenChat) { putSeen('chat', String(lastOther)); setSeenChat(lastOther) }
+  }, [page, lastOther, away])
+  const chatN = page === 'chat' ? 0 : msgs.filter(m => !m.sys && !m.deleted && m.team !== me && m.id > seenChat).length
+  const loadSheets = async () => { const { data } = await sb.from('sheets').select('*').order('pos'); setSheets((data || []) as Sh[]) }
+  const recount = async () => {
+    const out: Record<string, number> = {}
+    for (const k of ['picks', ...sheets.map(x => 's' + x.id)]) { if (!getSeen(k)) putSeen(k, nowIso()) }
+    const pk = await sb.from('draft_picks').select('no', { count: 'exact', head: true }).not('player', 'is', null).gt('at', getSeen('picks')!)
+    out.picks = pk.count || 0
+    await Promise.all(sheets.map(async x => {
+      const r = await sb.from('sheet_cells').select('r', { count: 'exact', head: true }).eq('sheet_id', x.id).gt('at', getSeen('s' + x.id)!)
+      out['s' + x.id] = r.error ? 0 : r.count || 0
+    }))
+    setBadge(out)
+  }
+  const pageRef = useRef(page); pageRef.current = page
+  useEffect(() => {
+    loadSheets()
+    let t: number | undefined
+    const later = () => { clearTimeout(t); t = window.setTimeout(() => { if (pageRef.current !== 'chat') putSeen(pageRef.current, nowIso()); recountRef.current() }, 600) }
+    const c = sb.channel('badges-' + Date.now())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sheets' }, () => loadSheets())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'draft_picks' }, later)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sheet_cells' }, later)
+      .subscribe()
+    const vis = () => { if (!document.hidden) recountRef.current() }
+    document.addEventListener('visibilitychange', vis)
+    const iv = setInterval(() => recountRef.current(), 60000)
+    return () => { sb.removeChannel(c); clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', vis) }
+  }, [])
+  const recountRef = useRef(recount); recountRef.current = recount
+  useEffect(() => { if (page !== 'chat') putSeen(page, nowIso()); recount() }, [page, sheets.length])
+  const curSheet = sheets.find(x => 's' + x.id === page)
+  useEffect(() => { if (page.startsWith('s') && sheets.length && !curSheet) go('picks') }, [sheets])
+  const n = (k: string) => (page === k ? 0 : badge[k] || 0)
+  const Badge = ({ v }: { v: number }) => v > 0 ? <b className="badge">{v > 99 ? '99+' : v}</b> : null
   useEffect(() => { if (pick !== null) requestAnimationFrame(() => document.getElementById('m' + pick)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) }, [pick])
   const canEdit = (m: Msg) => m.team === me && !m.deleted && !m.sys && Date.now() - Date.parse(m.created_at) < 15 * 60e3
   const del = async (m: Msg) => {
@@ -527,12 +572,24 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     <div className="app">
       <InAppBar />
       <header>
-        <nav className="tabs"><button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>Czat{chatDot && <i className="tdot" />}</button><button className={(page === 'draft' ? 'on' : '') + (myTurn ? ' turn' : '')} onClick={() => go('draft')}>Draft{draftDot && <i className="tdot" />}</button></nav>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
-      {page === 'draft' && <Book me={team} />}
+      <nav className="cards">
+        <button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>💬 Czat<Badge v={chatN} /></button>
+        <button className={(page === 'picks' ? 'on' : '') + (myTurn ? ' turn' : '')} onClick={() => go('picks')}>🏀 Picki<Badge v={n('picks')} /></button>
+        {sheets.map(x => <button key={x.id} className={page === 's' + x.id ? 'on' : ''} onClick={() => page === 's' + x.id && admin ? setTabMenu(v => !v) : go('s' + x.id)}>
+          {x.name}{page === 's' + x.id && admin && <span className="caret">▾</span>}<Badge v={n('s' + x.id)} /></button>)}
+        {admin && <button className="addcard" aria-label="Nowy arkusz" onClick={async () => {
+          const nm = await ui.prompt('Nazwa nowego arkusza:', `Arkusz ${sheets.length + 1}`); if (!nm?.trim()) return
+          const { data, error } = await sb.rpc('sheet_create', { p_name: nm.trim() }); if (error) return ui.alert(error.message)
+          await loadSheets(); go('s' + data)
+        }}>＋</button>}
+      </nav>
+      {admin && tabMenu && curSheet && <SheetMenu s={curSheet} onDone={loadSheets} onDeleted={() => go('picks')} />}
+      {page === 'picks' && <Draft me={team} />}
+      {curSheet && <Grid key={curSheet.id} s={curSheet} />}
       {page === 'chat' && pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
@@ -550,7 +607,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
           ))}</div>
           const picker = pick === m.id && actions(m)
           const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
-          if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('draft')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
+          if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('picks')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
           if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
           return (
             <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>

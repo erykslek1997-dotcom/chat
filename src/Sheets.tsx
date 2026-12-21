@@ -2,57 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui } from './ui'
-import Draft from './Draft'
 
-type Sh = { id: number; name: string; pos: number; nrows: number; ncols: number }
+export type Sh = { id: number; name: string; pos: number; nrows: number; ncols: number }
 const colName = (i: number) => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26))
 const fail = (e: { message: string } | null) => { if (e) ui.alert(e.message); return !e }
 
-// zakładka Draft: na dole zakładki jak w Google Sheets — "Picki" + arkusze admina
-export default function Book({ me }: { me: number }) {
-  const admin = me === 0
-  const [sheets, setSheets] = useState<Sh[]>([])
-  const [tab, setTab] = useState<number>(() => { try { return +(localStorage.getItem('czat.sheet') || 0) } catch { return 0 } })
-  const [menu, setMenu] = useState(false)
-  const go = (t: number) => { setTab(t); setMenu(false); try { localStorage.setItem('czat.sheet', String(t)) } catch {} }
-  const load = async () => {
-    const { data } = await sb.from('sheets').select('*').order('pos')
-    setSheets((data || []) as Sh[])
-  }
-  useEffect(() => {
-    load()
-    const c = sb.channel('sheets-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: 'sheets' }, load).subscribe()
-    return () => { sb.removeChannel(c) }
-  }, [])
-  const cur = sheets.find(s => s.id === tab)
-  useEffect(() => { if (tab && sheets.length && !cur) go(0) }, [sheets])
-
-  const add = async () => {
-    const n = await ui.prompt('Nazwa nowego arkusza:', `Arkusz ${sheets.length + 1}`); if (!n?.trim()) return
-    const { data, error } = await sb.rpc('sheet_create', { p_name: n.trim() }); if (fail(error)) { await load(); go(data as number) }
-  }
-  const act = async (fn: string, args: object) => { if (fail((await sb.rpc(fn, args)).error)) load() }
-
-  return (
-    <div className="book">
-      <div className="bookbody">{cur ? <Sheet key={cur.id} s={cur} /> : <Draft me={me} />}</div>
-      {admin && menu && cur && <div className="tabmenu">
-        <button onClick={async () => { const n = await ui.prompt('Nowa nazwa arkusza:', cur.name); if (n?.trim()) act('sheet_rename', { p_id: cur.id, p_name: n.trim() }) }}>✏️ Nazwa</button>
-        <button onClick={() => act('sheet_move', { p_id: cur.id, p_dir: -1 })}>◀</button>
-        <button onClick={() => act('sheet_move', { p_id: cur.id, p_dir: 1 })}>▶</button>
-        <button className="danger" onClick={async () => { if (await ui.confirm(`Usunąć arkusz „${cur.name}” razem z zawartością?`)) { await act('sheet_delete', { p_id: cur.id }); go(0) } }}>🗑 Usuń</button>
-      </div>}
-      <nav className="sheettabs">
-        {admin && <button className="addsheet" onClick={add} aria-label="Nowy arkusz">＋</button>}
-        <button className={!cur ? 'on' : ''} onClick={() => go(0)}>Picki</button>
-        {sheets.map(s => <button key={s.id} className={s.id === tab ? 'on' : ''} onClick={() => s.id === tab && admin ? setMenu(m => !m) : go(s.id)}>
-          {s.name}{s.id === tab && admin && <span className="caret">▾</span>}</button>)}
-      </nav>
-    </div>
-  )
+// menu admina dla aktywnej karty arkusza
+export function SheetMenu({ s, onDone, onDeleted }: { s: Sh; onDone: () => void; onDeleted: () => void }) {
+  const act = async (fn: string, args: object) => { if (fail((await sb.rpc(fn, args)).error)) onDone() }
+  return <div className="tabmenu">
+    <button onClick={async () => { const n = await ui.prompt('Nowa nazwa arkusza:', s.name); if (n?.trim()) act('sheet_rename', { p_id: s.id, p_name: n.trim() }) }}>✏️ Nazwa</button>
+    <button onClick={() => act('sheet_move', { p_id: s.id, p_dir: -1 })}>◀ W lewo</button>
+    <button onClick={() => act('sheet_move', { p_id: s.id, p_dir: 1 })}>W prawo ▶</button>
+    <button className="danger" onClick={async () => { if (await ui.confirm(`Usunąć arkusz „${s.name}” razem z zawartością?`)) { await act('sheet_delete', { p_id: s.id }); onDeleted() } }}>🗑 Usuń</button>
+  </div>
 }
 
-function Sheet({ s }: { s: Sh }) {
+export function Sheet({ s }: { s: Sh }) {
   const [cells, setCells] = useState<Map<string, string>>(new Map())
   const [sel, setSel] = useState<[number, number]>([0, 0])
   const [val, setVal] = useState('')
