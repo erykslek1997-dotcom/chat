@@ -273,3 +273,5 @@ header .mebtn{margin-left:0}
 .byround summary{cursor:pointer;color:#8ab4f8;padding:6px 0}
 .byround .grid{max-height:60vh;overflow:auto}
 .rhead{margin:14px 12px 6px;font-size:14px;letter-spacing:.06em;color:#9aa0a6}
+.rtab td.sum{padding:8px!important;text-align:right;white-space:nowrap;font-weight:700}
+.rtab textarea.rline{width:100%;box-sizing:border-box;background:transparent;border:0;color:#e8eaed;padding:8px;font:14px Roboto,Arial,sans-serif;resize:none;overflow:hidden;display:block}.rtab textarea.rline:focus{outline:2px solid #8ab4f8;outline-offset:-2px;background:#0d2240}
