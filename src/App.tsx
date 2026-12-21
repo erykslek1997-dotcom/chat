@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
+import { ui, Dialogs } from './ui'
 import Draft from './Draft'
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
@@ -116,6 +117,10 @@ export default function App() {
     })()
   }, [])
 
+  return <><Dialogs /><Main ready={ready} me={me} setMe={setMe} err={err} /></>
+}
+
+function Main({ ready, me, setMe, err }: { ready: boolean; me: Me; setMe: (m: Me) => void; err: string }) {
   if (!ready) return <div className="center muted">{err || 'Łączenie…'}</div>
   const adminPage = /\/admin\/?$/.test(location.pathname)
   if (!me) return <><InAppBar /><Login onIn={t => setMe({ team: t })} err={err} admin={adminPage} /></>
@@ -173,7 +178,7 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
 function CopyLink({ pass }: { pass: string }) {
   const [ok, setOk] = useState(false)
   const url = teamLink(pass)
-  const copy = async () => { try { await navigator.clipboard.writeText(url); setOk(true); setTimeout(() => setOk(false), 1500) } catch { prompt('Skopiuj link:', url) } }
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setOk(true); setTimeout(() => setOk(false), 1500) } catch { await ui.prompt('Skopiuj link:', url) } }
   return <button type="button" className="ghost link" onClick={copy}>{ok ? '✓ Skopiowano' : '🔗 Kopiuj link'}</button>
 }
 
@@ -249,7 +254,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const [flash, setFlash] = useState<number | null>(null)
   const jump = (id: number) => {
     setSheet(''); const el = document.getElementById('m' + id)
-    if (!el) return alert('Tej wiadomości już nie ma.')
+    if (!el) return ui.alert('Tej wiadomości już nie ma.')
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setFlash(id); setTimeout(() => setFlash(null), 1400)
   }
   const short = (t: string) => !t ? '📷 Zdjęcie' : t.length > 70 ? t.slice(0, 70) + '…' : t
@@ -370,7 +375,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       if (!b && !editing.image) return
       const m = editing; setEditing(null); setText(''); setEmo(false)
       add([{ ...m, body: b, edited_at: new Date().toISOString() }])
-      const { error } = await sb.rpc('edit_msg', { p_id: m.id, p_body: b }); if (error) { alert(error.message); add([m]) }
+      const { error } = await sb.rpc('edit_msg', { p_id: m.id, p_body: b }); if (error) { ui.alert(error.message); add([m]) }
       return
     }
     if (!b || !roomId) return
@@ -404,7 +409,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       <button title={myPins.includes(m.id) ? 'Odepnij u mnie' : 'Przypnij dla mnie'} className={myPins.includes(m.id) ? 'on' : ''} onClick={() => { toggleMyPin(m.id); setPick(null) }}>🔖</button>
       {canEdit(m) && <button title="Edytuj" onClick={() => { setReply(null); setEditing(m); setText(m.body); setPick(null); inRef.current?.focus() }}>✏️</button>}
       {m.team === me && !m.sys && <button title="Usuń" onClick={() => del(m)}>🗑</button>}
-      {(!m.pinned || admin || m.pinned_by === me) && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) alert(error.message) }}>📌</button>}
+      {(!m.pinned || admin || m.pinned_by === me) && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) ui.alert(error.message) }}>📌</button>}
     </div>
   )
   const [view, setView] = useState('')
@@ -413,7 +418,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f || !roomId) return
     const blob = await shrink(f)
-    if (blob.size > 5 * 1024 * 1024) return alert('Za duże zdjęcie (max 5 MB).')
+    if (blob.size > 5 * 1024 * 1024) return ui.alert('Za duże zdjęcie (max 5 MB).')
     const b = text.trim(); setText(''); setEmo(false)
     send(b, admin && ann, reply?.id ?? null, undefined, blob, URL.createObjectURL(blob)); setAnn(false); setReply(null)
   }
@@ -432,9 +437,9 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   useEffect(() => { if (pick !== null) requestAnimationFrame(() => document.getElementById('m' + pick)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) }, [pick])
   const canEdit = (m: Msg) => m.team === me && !m.deleted && !m.sys && Date.now() - Date.parse(m.created_at) < 15 * 60e3
   const del = async (m: Msg) => {
-    setPick(null); if (!confirm('Usunąć wiadomość? Zostanie „wiadomość usunięta”.')) return
+    setPick(null); if (!await ui.confirm('Usunąć wiadomość? Zostanie „wiadomość usunięta”.')) return
     add([{ ...m, body: '', image: null, deleted: true, pinned: false }])
-    const { data, error } = await sb.rpc('delete_msg', { p_id: m.id }); if (error) { alert(error.message); add([m]); return }
+    const { data, error } = await sb.rpc('delete_msg', { p_id: m.id }); if (error) { ui.alert(error.message); add([m]); return }
     if (data) sb.storage.from('photos').remove([data as string])
   }
   // gesty jak w Messengerze: przytrzymaj = reakcje, przesuń w prawo = odpowiedz
@@ -462,11 +467,11 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const profFile = useRef<HTMLInputElement>(null)
   const setPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
-    const b = await square(f).catch(() => null); if (!b) return alert('Nie mogę odczytać zdjęcia.')
+    const b = await square(f).catch(() => null); if (!b) return ui.alert('Nie mogę odczytać zdjęcia.')
     const { data: u } = await sb.auth.getUser()
     const path = `${u.user?.id}/avatar-${crypto.randomUUID()}.jpg`
-    const up = await sb.storage.from('photos').upload(path, b, { contentType: 'image/jpeg' }); if (up.error) return alert(up.error.message)
-    const { error } = await sb.rpc('set_avatar', { p_path: path }); if (error) return alert(error.message)
+    const up = await sb.storage.from('photos').upload(path, b, { contentType: 'image/jpeg' }); if (up.error) return ui.alert(up.error.message)
+    const { error } = await sb.rpc('set_avatar', { p_path: path }); if (error) return ui.alert(error.message)
     reloadNames()
   }
 
@@ -539,7 +544,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
           {!admin && <button className="item" onClick={() => setSheet('profile')}><span><b>Mój profil</b><small>{who(me)}</small></span></button>}
           <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
-          <button className="item danger" onClick={() => { if (confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
+          <button className="item danger" onClick={async () => { if (await ui.confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
         </Sheet>
       )}
       {sheet === 'profile' && (
@@ -550,7 +555,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
             <p className="muted">Nazwę wylosował system — tak widzą Cię inni. Numer zespołu z draftu zna tylko serwer{team > 0 ? ` (Twój: #${team})` : ''}.</p>
             <input ref={profFile} type="file" accept="image/*" hidden onChange={setPhoto} />
             <button onClick={() => profFile.current?.click()}>📷 {NAMES.get(me)?.avatar ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}</button>
-            {NAMES.get(me)?.avatar && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('set_avatar', { p_path: null }); if (error) alert(error.message); else reloadNames() }}>Usuń zdjęcie</button>}
+            {NAMES.get(me)?.avatar && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('set_avatar', { p_path: null }); if (error) ui.alert(error.message); else reloadNames() }}>Usuń zdjęcie</button>}
           </div>
         </Sheet>
       )}
@@ -587,7 +592,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
           {pinnedAll.map(m => (
             <div key={m.id} className="line between">
               <button className="item grow" onClick={() => jump(m.id)}><span><small>{who(m.team)} · {hhmm(m.created_at)}{m.pinned_by != null ? ` · przypiął: ${who(m.pinned_by)}` : ''}</small><Txt t={short(m.body)} /></span></button>
-              {(admin || m.pinned_by === me) && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: false }); if (error) alert(error.message) }}>✕</button>}
+              {(admin || m.pinned_by === me) && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: false }); if (error) ui.alert(error.message) }}>✕</button>}
             </div>))}
           <h3 className="sub">🔖 Moje (widzę tylko ja)</h3>
           {myPins.length === 0 && <p className="muted">Stuknij w wiadomość i wybierz 🔖, żeby ją tu zapisać.</p>}
@@ -628,8 +633,8 @@ function Admin({ onClose }: { onClose: () => void }) {
   }
   useEffect(() => { load() }, [])
   const call = async (fn: string, args?: object, ask?: string) => {
-    if (ask && !confirm(ask)) return
-    const { error } = await sb.rpc(fn, args); if (error) alert(error.message); await load()
+    if (ask && !await ui.confirm(ask)) return
+    const { error } = await sb.rpc(fn, args); if (error) ui.alert(error.message); await load()
   }
 
   return (
@@ -674,7 +679,7 @@ function Admin({ onClose }: { onClose: () => void }) {
         <h3>Koniec gry</h3>
         <p className="muted">Kasuje wszystkie wiadomości, zdjęcia i reakcje, daje nowe hasła i wylogowuje wszystkich.</p>
         <button className="danger" onClick={async () => {
-          if (!confirm('Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')) return
+          if (!await ui.confirm('Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')) return
           const { data } = await sb.from('messages').select('image').not('image', 'is', null)
           const paths = (data || []).map((x: any) => x.image as string)
           for (let i = 0; i < paths.length; i += 100) await sb.storage.from('photos').remove(paths.slice(i, i + 100))
@@ -688,14 +693,14 @@ function Admin({ onClose }: { onClose: () => void }) {
 function Owner({ onOut }: { onOut: () => void }) {
   const [link, setLink] = useState('')
   const newLink = async () => {
-    if (!confirm('Nowy link admina? Poprzedni przestanie działać.')) return
-    const { data, error } = await sb.rpc('owner_new_link'); if (error) return alert(error.message)
+    if (!await ui.confirm('Nowy link admina? Poprzedni przestanie działać.')) return
+    const { data, error } = await sb.rpc('owner_new_link'); if (error) return ui.alert(error.message)
     const url = location.origin + location.pathname + '#admin=' + data
     setLink(url); try { await navigator.clipboard.writeText(url) } catch {}
   }
   const drop = async () => {
-    if (!confirm('Wyłączyć link admina? Osoba z linkiem straci dostęp.')) return
-    const { error } = await sb.rpc('owner_drop_link'); if (error) alert(error.message); else setLink('')
+    if (!await ui.confirm('Wyłączyć link admina? Osoba z linkiem straci dostęp.')) return
+    const { error } = await sb.rpc('owner_drop_link'); if (error) ui.alert(error.message); else setLink('')
   }
   return (
     <div className="login">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
+import { ui } from './ui'
 
 type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab' | 'abba'; clock: number; status: 'setup' | 'live' | 'paused' | 'done'; cur: number; turn_at: string | null; created_at: string }
 type Pk = { no: number; team: number; player: string | null; at: string; from_list: boolean; skipped: boolean }
@@ -17,7 +18,7 @@ const fmt = (s: number) => {
 }
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 const STATUS = { setup: 'Przygotowanie', live: 'Trwa', paused: 'Wstrzymany', done: 'Zakończony' }
-const err = (e: { message: string } | null) => { if (e) alert(e.message); return !e }
+const err = (e: { message: string } | null) => { if (e) ui.alert(e.message); return !e }
 
 export default function Draft({ me }: { me: number }) {
   const admin = me === 0
@@ -89,7 +90,7 @@ export default function Draft({ me }: { me: number }) {
   const cell = (k: number) => {
     const p = byNo.get(k); const isCur = d!.status !== 'done' && k === d!.cur
     const click = admin ? async () => {
-      const v = prompt(`Pick ${k} (#${teamOf(d!, k)}) — wpisz zawodnika` + (p?.player ? ' (puste = wyczyść)' : ''), p?.player || '')
+      const v = await ui.prompt(`Pick ${k} (#${teamOf(d!, k)}) — wpisz zawodnika` + (p?.player ? ' (puste = wyczyść)' : ''), p?.player || '')
       if (v === null) return
       err((await sb.rpc('draft_admin_pick', { p_id: d!.id, p_no: k, p_player: v })).error)
     } : undefined
@@ -122,7 +123,7 @@ export default function Draft({ me }: { me: number }) {
         </form>}
         {me > 0 && d.clock > 0 && <p className="muted small">Twój czas: {fmt(cur === me && left !== null ? left : bank(me))}</p>}
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
-          const v = prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
+          const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
         <div className="board"><table>
@@ -172,7 +173,7 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
 function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
   const [name, setName] = useState(''); const [rounds, setRounds] = useState(9); const [mode, setMode] = useState<'abab' | 'abba'>('abab'); const [min, setMin] = useState(60)
   const [team, setTeam] = useState(1); const [add, setAdd] = useState(10)
-  const call = async (fn: string, args: object, ask?: string) => { if (ask && !confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
+  const call = async (fn: string, args: object, ask?: string) => { if (ask && !await ui.confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
   return <section className="dadmin">
     {d && d.status !== 'done' && <>
       <h3>{d.name}</h3>

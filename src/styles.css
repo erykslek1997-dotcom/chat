@@ -172,3 +172,8 @@ header .tabs{flex:0 0 auto}
 .mebtn{flex:1;min-width:0;max-width:none;margin-left:auto}
 .mebtn .off{width:8px;height:8px;border-radius:50%;background:#f2b94b;flex-shrink:0;animation:blink 1.2s infinite}
 .tabs button{padding:6px 10px}
+.dlgveil{align-items:center;justify-content:center;display:flex;z-index:50}
+.dlg{background:#1a2030;border:1px solid #2a3346;border-radius:16px;padding:16px;width:min(340px,calc(100vw - 32px));display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px #0008;animation:pop .15s ease-out}
+.dlg p{margin:0;font-size:15px;line-height:1.4;white-space:pre-wrap}
+.dlg input{width:100%;box-sizing:border-box}
+.dlgbtns{display:flex;justify-content:flex-end;gap:8px}
