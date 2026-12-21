@@ -232,7 +232,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const [roomId, setRoomId] = useState('')
   const [live, setLive] = useState(true)
   // karty u góry: 'chat' | 'picks' | 's<id arkusza>'
-  const [page, setPage] = useState<string>(() => { try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
+  const [page, setPage] = useState<string>(() => { if (matchMedia('(min-width: 1100px)').matches) return 'dash'; try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
   const go = (p: string) => { setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
   const wide = () => matchMedia('(min-width: 1100px)').matches
   const dash = page === 'dash', showChat = page === 'chat' || dash
