@@ -28,7 +28,7 @@ export default function Draft({ me }: { me: number }) {
   const [clock, setClock] = useState<Ck[]>([])
   const [now, setNow] = useState(Date.now())
   const [txt, setTxt] = useState('')
-
+  const [full, setFull] = useState(false)
   const [tab, setTab] = useState<'' | 'wish' | 'admin'>('')
   const selRef = useRef<number | null>(null); selRef.current = sel
 
@@ -133,7 +133,17 @@ export default function Draft({ me }: { me: number }) {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
-        {<>
+        <h3 className="dh">Ostatnie picki</h3>
+        <div className="recent">{picks.filter(p => p.player || p.skipped).sort((x, y) => y.no - x.no).slice(0, full ? 0 : 6).map((p, i) => (
+          <div key={p.no} className={'rp2' + (i === 0 ? ' new' : '') + (p.team === me ? ' minep' : '')}>
+            <span className="no">{p.no}</span>
+            <p className={p.player ? '' : 'skip'}>{p.player || 'pominięty · do dobrania'}{p.from_list && <span className="star"> ★</span>}
+              <small>#{p.team} · {p.player ? hhmm(p.at) : 'czas minął'}</small></p>
+          </div>))}
+          {!picks.some(p => p.player || p.skipped) && <p className="muted small">Jeszcze nikt nie wybrał.</p>}
+        </div>
+        <button className="bigbtn" onClick={() => setFull(f => !f)}>{full ? 'Ukryj tablicę' : 'Pełna tablica po rundach'}</button>
+        {full && <>
         <div className="board"><table>
             <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
             <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
@@ -150,8 +160,8 @@ export default function Draft({ me }: { me: number }) {
       </>}
 
       <div className="dtabs">
-        {d && me > 0 && d.status !== 'done' && <button className={tab === 'wish' ? 'on' : ''} onClick={() => setTab(tab === 'wish' ? '' : 'wish')}>Moja lista</button>}
-        {admin && <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab(tab === 'admin' ? '' : 'admin')}>Admin draftu</button>}
+        {d && me > 0 && d.status !== 'done' && <button className={tab === 'wish' ? 'on' : ''} onClick={() => setTab(tab === 'wish' ? '' : 'wish')}>⭐ Moja lista</button>}
+        {admin && <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab(tab === 'admin' ? '' : 'admin')}>⚙ Draft — admin</button>}
       </div>
       {tab === 'wish' && d && <Wish d={d} taken={taken} />}
       {tab === 'admin' && <DAdmin d={d} onNew={id => { setSel(id); loadList() }} />}
