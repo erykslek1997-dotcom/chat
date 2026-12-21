@@ -86,3 +86,10 @@ section h3{margin:0;font-size:15px}section p{margin:0;font-size:14px}
 .cemo{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block}
 .emoji button .cemo,.quick .cemo,.slots .cemo,.whorow .big .cemo{width:1.1em;height:1.1em;vertical-align:-.15em}
 .cemo[src$=".png"]{border-radius:50%}
+.inapp{display:flex;gap:8px;align-items:center;background:#3a2f12;color:#f2d48b;font-size:13px;padding:8px 12px}
+.inapp span{flex:1}
+.me .off{color:#f2b94b;font-size:12px}
+.pw>div{display:flex;align-items:center;gap:8px}
+.pw>div code{flex:1}
+button.link{font-size:13px;padding:4px 8px}
+.pw{grid-template-columns:1fr}

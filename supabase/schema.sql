@@ -197,9 +197,11 @@ begin
   if t is null then raise exception 'brak dostępu'; end if;
   -- zdjęcie tylko z własnego folderu
   if p_image is not null and p_image not like auth.uid()::text || '/%' then raise exception 'złe zdjęcie'; end if;
-  insert into messages (room_id, team, ann, body, reply_to, image)
+  -- ogłoszenie admina od razu przypięte dla wszystkich
+  insert into messages (room_id, team, ann, body, reply_to, image, pinned, pinned_by)
     values (p_room, t, p_ann and t = 0, left(trim(coalesce(p_body, '')), 500),
-            (select id from messages where id = p_reply and room_id = p_room), p_image)
+            (select id from messages where id = p_reply and room_id = p_room), p_image,
+            p_ann and t = 0, case when p_ann and t = 0 then 0 end)
     returning * into m;
   return m;
 end $$;
@@ -268,6 +270,20 @@ begin
   delete from team_members where team > 0;
   update teams set pass = 'x' || n, drawn = false where n > 0;
   for i in select n from teams loop update teams set pass = public.new_pass() where n = i; end loop;
+end $$;
+
+-- nowe hasło jednego zespołu: jego urządzenia zostają wylogowane (niedostępne w trybie "Gram z wami")
+create or replace function public.admin_team_pass(p_team int) returns text
+language plpgsql security definer set search_path = public as $$
+declare np text;
+begin
+  perform public.need_admin();
+  if (select anon from config where id = 1) then raise exception 'Wyłącz „Gram z wami”, żeby zmienić hasło jednego zespołu.'; end if;
+  if not exists (select 1 from teams where n = p_team) then raise exception 'nie ma takiego zespołu'; end if;
+  delete from team_members where team = p_team;
+  np := public.new_pass();
+  update teams set pass = np where n = p_team;
+  return np;
 end $$;
 
 -- przypinanie dla wszystkich: każdy; odpiąć może ten, kto przypiął, albo admin
@@ -395,7 +411,7 @@ grant execute on function
   public.login(text), public.logout(), public.team_count(), public.draw_state(), public.draw(),
   public.send(uuid, text, boolean, bigint, text), public.react(bigint, text), public.pin(bigint, boolean),
   public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
-  public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe()
+  public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int)
 to authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
 

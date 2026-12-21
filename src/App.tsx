@@ -32,6 +32,25 @@ async function whoAmI(): Promise<{ ok: boolean; team: number | null }> {
   if (a.error || t.error) return { ok: false, team: null }
   return { ok: true, team: a.data ? 0 : typeof t.data === 'number' ? t.data : null }
 }
+// hasło zespołu zapamiętane na tym urządzeniu: gdy sesja się zgubi, logujemy po cichu jeszcze raz
+const KEY = 'czat.key'
+const getKey = () => { try { return localStorage.getItem(KEY) || '' } catch { return '' } }
+const setKey = (k: string) => { try { k ? localStorage.setItem(KEY, k) : localStorage.removeItem(KEY) } catch {} }
+async function relogin(): Promise<number | null> {
+  const k = getKey(); if (!k) return null
+  const { data, error } = await sb.rpc('login', { p_pass: k })
+  if (error) return null
+  if (typeof data !== 'number' || data === 0) { setKey(''); return null }
+  return data
+}
+export const teamLink = (pass: string) => location.origin + import.meta.env.BASE_URL + '#t=' + pass
+// przeglądarka wbudowana w Messengera/Instagrama/Facebooka gubi logowanie
+const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|MicroMessenger|Line\//i.test(navigator.userAgent)
+function InAppBar() {
+  const [hide, setHide] = useState(false)
+  if (!inApp || hide) return null
+  return <div className="inapp"><span>Otwierasz czat w przeglądarce Messengera — tu może Cię wylogowywać. Wybierz <b>⋯ → Otwórz w Safari/Chrome</b>.</span><button className="ghost" onClick={() => setHide(true)}>✕</button></div>
+}
 const who = (t: number) => (t === 0 ? 'Admin' : `Zespół ${t}`)
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
@@ -47,7 +66,15 @@ export default function App() {
         const r = await sb.auth.signInAnonymously()
         if (r.error) { setErr('Nie mogę się połączyć: ' + r.error.message); setReady(true); return }
       }
-      const link = new URLSearchParams(location.hash.slice(1)).get('admin')
+      const h = new URLSearchParams(location.hash.slice(1))
+      const tk = h.get('t')
+      if (tk) {
+        history.replaceState(null, '', location.pathname)
+        const { data: r } = await sb.rpc('login', { p_pass: tk })
+        if (typeof r === 'number' && r > 0) { setKey(tk.toUpperCase()); setMe({ team: r }); setReady(true); return }
+        setErr('Ten link już nie działa — poproś admina o nowy.')
+      }
+      const link = h.get('admin')
       if (link) {
         history.replaceState(null, '', location.pathname)
         const { data: r } = await sb.rpc('login', { p_pass: link })
@@ -57,7 +84,11 @@ export default function App() {
       // bez odpowiedzi serwera nie pokazujemy ekranu hasła — ponawiamy
       for (let i = 0; ; i++) {
         const w = await whoAmI()
-        if (w.ok) { if (w.team !== null) setMe({ team: w.team }); break }
+        if (w.ok) {
+          if (w.team !== null) setMe({ team: w.team })
+          else { const r = await relogin(); if (r !== null) setMe({ team: r }) }
+          break
+        }
         setErr('Brak połączenia, ponawiam…')
         await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** i, 8000)))
       }
@@ -68,9 +99,9 @@ export default function App() {
 
   if (!ready) return <div className="center muted">{err || 'Łączenie…'}</div>
   const adminPage = /\/admin\/?$/.test(location.pathname)
-  if (!me) return <Login onIn={t => setMe({ team: t })} err={err} admin={adminPage} />
+  if (!me) return <><InAppBar /><Login onIn={t => setMe({ team: t })} err={err} admin={adminPage} /></>
   if (me.team === -1) return <Owner onOut={async () => { await sb.rpc('logout'); setMe(null) }} />
-  return <Chat me={me.team} onOut={async () => { await sb.rpc('logout'); setMe(null) }} onKicked={() => setMe(null)} />
+  return <Chat me={me.team} onOut={async () => { setKey(''); await sb.rpc('logout'); setMe(null) }} onKicked={() => setMe(null)} />
 }
 
 function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; admin: boolean }) {
@@ -89,7 +120,9 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
       <h1>Zespół {got.n}</h1>
       <p className="muted">Twoje hasło — zapisz je, przyda się, jeśli się wylogujesz albo zmienisz telefon:</p>
       <code className="bigpass">{got.pass}</code>
-      <button onClick={() => onIn(got.n)}>Wchodzę</button>
+      <p className="muted">Albo zapisz swój link — otwiera czat od razu, bez hasła:</p>
+      <CopyLink pass={got.pass} />
+      <button onClick={() => { setKey(got.pass); onIn(got.n) }}>Wchodzę</button>
     </div>
   )
   const go = async (e: React.FormEvent) => {
@@ -99,6 +132,7 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
     setBusy(false)
     if (error) return setMsg(error.message)
     if (data === null || (admin && data !== 0)) return setMsg('Złe hasło.')
+    if (data !== 0) setKey(p.trim().toUpperCase())
     onIn(data as number)
   }
   return (
@@ -115,6 +149,13 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
       </>}
     </form>
   )
+}
+
+function CopyLink({ pass }: { pass: string }) {
+  const [ok, setOk] = useState(false)
+  const url = teamLink(pass)
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setOk(true); setTimeout(() => setOk(false), 1500) } catch { prompt('Skopiuj link:', url) } }
+  return <button type="button" className="ghost link" onClick={copy}>{ok ? '✓ Skopiowano' : '🔗 Kopiuj link'}</button>
 }
 
 // własne emotki: w tekście i reakcjach zapisane jako :nazwa:
@@ -142,6 +183,7 @@ type Out = { key: string; body: string; ann: boolean; reply: number | null; file
 function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked: () => void }) {
   const admin = me === 0
   const [roomId, setRoomId] = useState('')
+  const [live, setLive] = useState(true)
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
@@ -185,23 +227,46 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
   useEffect(() => {
     loadAll()
     let t: number | undefined
-    const ch: RealtimeChannel = sb.channel('all')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
-      .subscribe()
+    let ch: RealtimeChannel | null = null
+    let retry: number | undefined
+    let alive = true
+    // połączenie na żywo; gdy telefon je zerwie (uśpienie, zmiana sieci), zakładamy nowe i dociągamy zaległe
+    const connect = () => {
+      if (!alive) return
+      if (ch) sb.removeChannel(ch)
+      ch = sb.channel('all-' + Date.now())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
+        .subscribe(st => {
+          if (!alive) return
+          if (st === 'SUBSCRIBED') { setLive(true); loadAll() }
+          else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
+            setLive(false); clearTimeout(retry); retry = window.setTimeout(connect, 3000)
+          }
+        })
+    }
+    connect()
     let misses = 0
-    const iv = setInterval(async () => {
+    const check = async () => {
       // wyloguj tylko, gdy serwer DWA RAZY z rzędu odpowie, że nie jesteś już tym zespołem
+      // i nie da się zalogować zapamiętanym hasłem
       const w = await whoAmI()
       if (!w.ok) return
       if (w.team === me) { misses = 0; return }
+      if (w.team === null && me !== 0 && (await relogin()) === me) { misses = 0; connect(); return }
       if (++misses >= 2) onKicked()
-    }, 30000)
-    const vis = () => { if (!document.hidden) loadAll() }
+    }
+    const iv = setInterval(check, 30000)
+    const vis = () => {
+      if (document.hidden) return
+      check()
+      if (ch?.state !== 'joined') connect(); else loadAll()
+    }
     document.addEventListener('visibilitychange', vis)
-    return () => { sb.removeChannel(ch); clearInterval(iv); document.removeEventListener('visibilitychange', vis) }
+    window.addEventListener('online', vis)
+    return () => { alive = false; if (ch) sb.removeChannel(ch); clearInterval(iv); clearTimeout(retry); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis) }
   }, [])
 
   useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
@@ -296,9 +361,10 @@ function Chat({ me, onOut, onKicked }: { me: number; onOut: () => void; onKicked
 
   return (
     <div className="app">
+      <InAppBar />
       <header>
         <div className="title"><b>Czat</b></div>
-        <span className="me">{who(me)}</span>
+        <span className="me">{!live && <span className="off">łączenie… </span>}{who(me)}</span>
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
         <button className="ghost" onClick={() => setSheet('menu')} aria-label="Menu">☰</button>
       </header>
@@ -453,7 +519,9 @@ function Admin({ onClose }: { onClose: () => void }) {
       <section>
         <h3>Hasła</h3>
         <button onClick={() => setShow(s => !s)}>{show ? 'Ukryj' : 'Pokaż'} hasła</button>
-        {show && <div className="pw">{pw.map((x, i) => <div key={i}><span>{x.n ? who(x.n) : '•'}</span><code>{x.pass}</code></div>)}</div>}
+        {show && <div className="pw">{pw.map((x, i) => <div key={i}><span>{x.n ? who(x.n) : '•'}</span><code>{x.pass}</code><CopyLink pass={x.pass} />
+          {x.n && !st?.anon && <button className="ghost danger" title="Nowe hasło tego zespołu" onClick={() => call('admin_team_pass', { p_team: x.n }, `Nowe hasło dla ${who(x.n!)}? Jego urządzenia zostaną wylogowane, stary link przestanie działać.`)}>↻</button>}</div>)}</div>}
+        {show && <p className="muted">🔗 kopiuje link, który loguje od razu — wyślij go zespołowi zamiast hasła.</p>}
         {st?.anon && show && <p className="muted">Kolejność losowa — rozdaj hasła w ciemno.</p>}
         <button className="danger" onClick={() => call('admin_new_passwords', undefined, 'Nowe hasła dla wszystkich? Wszyscy zostaną wylogowani.')}>Nowe hasła</button>
       </section>
