@@ -382,3 +382,25 @@ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .saved{background:var(--panel2);color:var(--text);border-radius:6px;bottom:70px;animation:none}
 .ann{background:transparent;border-color:var(--ann);border-radius:8px}
 .cards,.tabbar i{display:none}
+/* draft: klasyczny arkusz, lekko odświeżony */
+.board{border:1px solid var(--line);border-radius:6px;background:var(--bg);max-height:none;flex:1}
+.board table{font-size:13px;border-collapse:separate;border-spacing:0}
+.board th,.board td{border:0;border-right:1px solid #232323;border-bottom:1px solid #232323;padding:6px 8px}
+.board thead th{background:#1a1a1a;color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.board th.pos{background:#1a1a1a;color:var(--text);font-weight:600}
+.board th.pos small{color:var(--muted);font-size:11px}
+.board td.lp{color:#555;font-size:11px;padding-right:4px}
+.board td.at{color:#666;font-size:11px}
+.board td.pl{min-width:130px}
+.board tbody tr:nth-child(even) td{background:#151515}
+.board td.cur{background:#2a2a2a!important;color:#fff;box-shadow:inset 0 0 0 2px var(--text)}
+.board td.skip{color:#e5484d}
+.board tr.meRow th.pos{box-shadow:inset 3px 0 0 var(--text)}
+.board tr.meRow td{color:#fff}
+.board tr.curRow th.pos{background:#2a2a2a}
+.board tbody tr:hover td{background:#1c1c1c}
+.hero{padding:4px 2px 8px}.hero h1{font-size:28px}
+.board{flex:none!important;height:auto}
+.board tr.meRow th.pos{color:var(--text)}
+.dtabs button{background:transparent;border:1px solid var(--line);border-radius:6px;color:var(--text)}
+.dtabs button.on{background:var(--text);color:#111}
