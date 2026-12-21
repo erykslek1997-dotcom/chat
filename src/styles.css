@@ -334,3 +334,11 @@ input{background:var(--panel);border-color:var(--line);border-radius:10px}
 .rot .grid{padding:0 10px}
 .rtab{border:1px solid var(--line);border-radius:10px;overflow:hidden}
 header .who,header .title{background:transparent}
+/* mobile: karty jako menu na dole */
+@media (max-width:720px){
+  .app>.cards{order:99;border-top:1px solid var(--line);border-bottom:0;padding:4px 6px max(4px,env(safe-area-inset-bottom));gap:0;overflow:visible}
+  .app>.cards button{flex:1;justify-content:center;padding:12px 4px;font-size:12px;border-radius:8px}
+  .app>.cards button.on{box-shadow:inset 0 2px 0 var(--text);border-radius:0;background:transparent}
+  .app>.cards .badge{top:2px;right:6px}
+  .compose{padding-bottom:8px}
+}
