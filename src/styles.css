@@ -342,3 +342,6 @@ header .who,header .title{background:transparent}
   .app>.cards .badge{top:2px;right:6px}
   .compose{padding-bottom:8px}
 }
+/* PC: cała szerokość przeglądarki */
+.app{max-width:none}
+@media (min-width:721px){ .row{max-width:min(82%,640px)} .mebtn{max-width:360px} }
