@@ -57,8 +57,7 @@ export default function Rosters({ me }: { me: number }) {
   return (
     <div className="rosters">
       <nav className="subtabs">
-        <button className={sub === 'sklady' ? 'on' : ''} onClick={() => goSub('sklady')}>Składy</button>
-        <button className={sub === 'rot' ? 'on' : ''} onClick={() => goSub('rot')}>Rotacje</button>
+        <button className={!cur ? 'on' : ''} onClick={() => goSub('sklady')}>Składy</button>
         {sheets.map(x => <button key={x.id} className={sub === 's' + x.id ? 'on' : ''} onClick={() => sub === 's' + x.id && admin ? setMenu(v => !v) : goSub('s' + x.id)}>
           {x.name}{sub === 's' + x.id && admin && ' ▾'}</button>)}
         {admin && <button onClick={addSheet} aria-label="Nowy arkusz">＋</button>}
@@ -66,8 +65,11 @@ export default function Rosters({ me }: { me: number }) {
       {admin && menu && cur && <SheetMenu s={cur} onDone={load} onDeleted={() => goSub('rot')} />}
       {cur ? <Grid key={cur.id} s={cur} />
         : !d ? <p className="center muted">Nie ma jeszcze draftu — składy i rotacje pojawią się po jego założeniu.</p>
-        : sub === 'sklady' ? <Squads d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
-        : <Rotation d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />}
+        : <div className="rot">
+            <Squads d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
+            <h3 className="rhead">ROTACJA</h3>
+            <Rotation d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
+          </div>}
     </div>
   )
 }
@@ -110,7 +112,7 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
   const empty = rows.size === 0
   const fill = async () => { for (let i = 0; i < Math.min(10, teamPicks.length); i++) await sb.rpc('sq_set', { p_draft: d.id, p_team: team, p_slot: i, p_player: teamPicks[i], p_cap: null }) }
   return (
-    <div className="rot">
+    <>
       <Chips d={d} team={team} setTeam={setTeam} me={me} />
       <LockInfo d={d} />
       <datalist id="tp">{teamPicks.map(p => <option key={p} value={p} />)}</datalist>
@@ -130,7 +132,7 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
       </div>
       {empty && teamPicks.length > 0 && !locked && <div className="lockset"><button onClick={fill}>Wstaw picki w kolejności wyboru</button></div>}
       <details className="byround"><summary>Picki wszystkich po rundach</summary><ByRound d={d} picks={picks} me={me} /></details>
-    </div>
+    </>
   )
 }
 
@@ -168,9 +170,7 @@ function Rotation({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: P
   const total = POS.reduce((a, _, pi) => a + posSum(pi), 0)
   const [lockIn, setLockIn] = useState('')
   return (
-    <div className="rot">
-      <Chips d={d} team={team} setTeam={setTeam} me={me} />
-      <LockInfo d={d} />
+    <>
       <datalist id="tr">{names.map(p => <option key={p} value={short(p)} />)}</datalist>
       <div className="rpos">{POS.map((pos, pi) => {
         const used = [0, 1, 2, 3].filter(s => c.val(pi * 4 + s, 'p') || c.val(pi * 4 + s, 'm'))
@@ -194,6 +194,6 @@ function Rotation({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: P
         <button disabled={!lockIn} onClick={async () => { if (fail((await sb.rpc('rot_lock', { p_draft: d.id, p_at: new Date(lockIn).toISOString() })).error)) setLockIn('') }}>Ustaw</button>
         {d.rot_lock && <button className="ghost danger" onClick={async () => fail((await sb.rpc('rot_lock', { p_draft: d.id, p_at: null })).error)}>Usuń termin</button>}
       </div>}
-    </div>
+    </>
   )
 }

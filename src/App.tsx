@@ -571,7 +571,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       <nav className="cards">
         <button className={page === 'chat' ? 'on' : ''} onClick={() => go('chat')}>CHAT<Badge v={chatN} /></button>
         <button className={(page === 'picks' ? 'on' : '') + (myTurn ? ' turn' : '')} onClick={() => go('picks')}>DRAFT<Badge v={n('picks')} /></button>
-        <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}>SKŁADY I ROTACJE<Badge v={n('roster')} /></button>
+        <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}>SKŁADY<Badge v={n('roster')} /></button>
         <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}>BOARD</button>
       </nav>
       {page === 'picks' && <Draft me={team} />}
