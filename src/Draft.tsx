@@ -133,7 +133,7 @@ export default function Draft({ me }: { me: number }) {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
-        <h3 className="dh">OSTATNIE PICKI</h3>
+        <h3 className="dh">Ostatnie picki</h3>
         <div className="recent">{picks.filter(p => p.player || p.skipped).sort((x, y) => y.no - x.no).slice(0, full ? 0 : 6).map((p, i) => (
           <div key={p.no} className={'rp2' + (i === 0 ? ' new' : '') + (p.team === me ? ' minep' : '')}>
             <span className="no">{p.no}</span>
