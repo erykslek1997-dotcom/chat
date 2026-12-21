@@ -8,8 +8,7 @@ type D = { id: number; name: string; teams: number; rounds: number; mode: string
 type Pk = { no: number; team: number; player: string | null }
 type Rot = { team: number; idx: number; player: string | null; minutes: number | null; cap: number | null }
 const POS = ['PG', 'SG', 'SF', 'PF', 'C']
-let flash: (() => void) | null = null
-const fail = (e: { message: string } | null) => { if (e) ui.alert(e.message); else flash?.(); return !e }
+const fail = (e: { message: string } | null) => { if (e) ui.alert(e.message); return !e }
 const fmtDT = (s: string) => new Date(s).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 // karta "Składy i rotacje": składy z picków, rotacje (każdy edytuje każdą do terminu), arkusze admina
@@ -67,7 +66,6 @@ export default function Rosters({ me }: { me: number }) {
       {cur ? <Grid key={cur.id} s={cur} />
         : !d ? <p className="center muted">Nie ma jeszcze draftu — składy i rotacje pojawią się po jego założeniu.</p>
         : <div className="rot">
-            <Saved />
             <Squads d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
             <h3 className="rhead">ROTACJA</h3>
             <Rotation d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
@@ -77,19 +75,12 @@ export default function Rosters({ me }: { me: number }) {
 }
 
 const slotName = (i: number) => i < 5 ? POS[i] : (i + 1) + 'th'
-function Saved() {
-  const [on, setOn] = useState(0)
-  useEffect(() => { flash = () => setOn(Date.now()); return () => { flash = null } }, [])
-  useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(0), 1500); return () => clearTimeout(t) }, [on])
-  return on ? <div className="saved">✓ zapisano</div> : null
-}
 const enter = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()
 export const short = (n: string) => { const w = n.replace(/\s*\*?\s*\d{2}\s*-\s*\d{1,2}\s*$/, '').trim().split(/\s+/); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0] }
 
 function Chips({ d, team, setTeam, me }: { d: D; team: number; setTeam: (t: number) => void; me: number }) {
-  const ts = Array.from({ length: d.teams }, (_, i) => i + 1).sort((a, b) => (b === me ? 1 : 0) - (a === me ? 1 : 0))
-  return <div className="chips">{ts.map(t => (
-    <button key={t} className={(t === team ? 'on' : '') + (t === me ? ' me' : '')} onClick={() => setTeam(t)}>#{t}{t === me && ' (Ty)'}</button>))}</div>
+  return <div className="chips">{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
+    <button key={t} className={(t === team ? 'on' : '') + (t === me ? ' me' : '')} onClick={() => setTeam(t)}>#{t}</button>))}</div>
 }
 function LockInfo({ d }: { d: D }) {
   return <p className="muted small">
@@ -126,16 +117,17 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
       <LockInfo d={d} />
       <datalist id="tp">{teamPicks.map(p => <option key={p} value={p} />)}</datalist>
       <div className="grid">
-        <table className="rtab sqt">
+        <table className="rtab">
+          <thead><tr><th className="corner" /><th>Drużyna {team}</th><th>CAP</th></tr></thead>
           <tbody>{Array.from({ length: Math.min(30, d.rounds) }, (_, i) => slotName(i)).map((pos, i) => (
             <tr key={i} className={i === 5 ? 'benchstart' : ''}>
-              <th className="rn"><span className={'pc' + (i >= 5 ? ' b' : '')}>{i < 5 ? pos : i + 1}</span></th>
+              <th className="rn">{pos}</th>
               <td><input list="tp" disabled={locked} value={c.val(20 + i, 'p')} maxLength={60}
                 onChange={e => c.set(20 + i, 'p', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
               <td className="min"><input inputMode="decimal" disabled={locked} value={c.val(20 + i, 'c')}
                 onChange={e => c.set(20 + i, 'c', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
             </tr>))}</tbody>
-          <tfoot><tr><td colSpan={3}><div className="capsum">Suma CAP <b>{sum.toFixed(1)}</b></div></td></tr></tfoot>
+          <tfoot><tr><th className="rn">Σ</th><td>Suma CAP</td><td className="min sum">{Math.round(sum * 100) / 100}</td></tr></tfoot>
         </table>
       </div>
       {empty && teamPicks.length > 0 && !locked && <div className="lockset"><button onClick={fill}>Wstaw picki w kolejności wyboru</button></div>}
@@ -186,22 +178,17 @@ function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots
     setEdit(e => { const n = { ...e }; delete n[pi]; return n })
   }
   const [lockIn, setLockIn] = useState('')
-  const [editing, setEditing] = useState(-1)
   return (
     <>
       <div className="grid">
-        <table className="rtab rott">
+        <table className="rtab">
           <tbody>{POS.map((pos, pi) => { return (
             <tr key={pos}>
-              <th className="rn"><span className="pc">{pos}</span></th>
-              <td>{editing !== pi && !locked ? <div className="rchips" onClick={() => setEditing(pi)}>
-                {parseLine(val(pi)).map((x, k) => <span key={k} className="rc">{x.p}{x.m != null && <b>{x.m}</b>}</span>)}
-                {!val(pi) && <span className="rc add">＋ dodaj</span>}</div>
-              : locked ? <div className="rchips">{parseLine(val(pi)).map((x, k) => <span key={k} className="rc">{x.p}{x.m != null && <b>{x.m}</b>}</span>)}</div>
-              : <textarea className="rline" autoFocus rows={1} disabled={locked} value={val(pi)}
+              <th className="rn">{pos}</th>
+              <td><textarea className="rline" rows={1} disabled={locked} value={val(pi)}
                 ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' } }}
-                onChange={e => setEdit(x => ({ ...x, [pi]: e.target.value }))} onBlur={() => { setEditing(-1); save(pi) }}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }} />}</td>
+                onChange={e => setEdit(x => ({ ...x, [pi]: e.target.value }))} onBlur={() => save(pi)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }} /></td>
             </tr>) })}</tbody>
         </table>
       </div>

@@ -28,7 +28,6 @@ export default function Draft({ me }: { me: number }) {
   const [clock, setClock] = useState<Ck[]>([])
   const [now, setNow] = useState(Date.now())
   const [txt, setTxt] = useState('')
-  const [full, setFull] = useState(false)
   const [tab, setTab] = useState<'' | 'wish' | 'admin'>('')
   const selRef = useRef<number | null>(null); selRef.current = sel
 
@@ -110,52 +109,34 @@ export default function Draft({ me }: { me: number }) {
       </select>}
       {!d && <p className="center muted">{admin ? 'Nie ma jeszcze draftu — załóż go niżej.' : 'Nie ma jeszcze draftu.'}</p>}
       {d && <>
-        <div className="dtop"><b>{d.name}</b><small>{STATUS[d.status]} · runda {Math.min(d.rounds, Math.ceil(d.cur / d.teams))}/{d.rounds} · {d.mode.toUpperCase()}</small></div>
-        {d.status !== 'done' && d.status !== 'setup' ? <div className={'hero' + (myTurn ? ' mine' : '') + (left !== null && left < 60 ? ' low' : '')}>
-          <small>{myTurn ? 'TWOJA KOLEJ' : d.status === 'paused' ? 'WSTRZYMANY' : 'TERAZ WYBIERA'}</small>
-          <h1>#{cur}{left !== null && <> · {fmt(Math.max(0, left))}</>}</h1>
-          {left !== null && <div className="hbar"><i style={{ width: Math.max(0, Math.min(100, left / Math.max(1, d.clock) * 100)) + '%' }} /></div>}
-        </div> : <div className="hero idle"><small>{STATUS[d.status].toUpperCase()}</small><h1>{d.status === 'done' ? '🏁' : '⏳'}</h1></div>}
-        {me > 0 && d.status !== 'done' && (() => {
-          let wait = 0; for (let k = d.cur; k <= d.teams * d.rounds; k++, wait++) if (teamOf(d, k) === me && !byNo.get(k)?.player) break
-          return <div className="tiles">
-            <div><small>Twój pick</small><b>{wait === 0 ? 'teraz!' : d.cur + wait > d.teams * d.rounds ? '—' : `za ${wait}`}</b></div>
-            {d.clock > 0 && <div><small>Twój zegar</small><b>{fmt(cur === me && left !== null ? Math.max(0, left) : bank(me))}</b></div>}
-            <div><small>Pick</small><b>{Math.min(d.cur, d.teams * d.rounds)}/{d.teams * d.rounds}</b></div>
-          </div>
-        })()}
+        <div className={'dhead' + (myTurn ? ' mine' : '')}>
+          <div><b>{d.name}</b><small>{STATUS[d.status]} · {d.rounds} rund · {d.mode.toUpperCase()}{d.clock ? ` · ${fmt(d.clock)} na zespół` : ''}{d.clock && d.inc ? ` · +${fmt(d.inc)} po picku` : ''}</small></div>
+          {d.status !== 'done' && d.status !== 'setup' && <div className="now">
+            <span>Pick {d.cur}/{d.teams * d.rounds} · {myTurn ? 'TWOJA KOLEJ' : `wybiera #${cur}`}</span>
+            {left !== null && <b className={left < 60 ? 'low' : ''}>⏱ {fmt(left)}</b>}
+          </div>}
+        </div>
         {myTurn && <form className="dpick" onSubmit={pick}>
           <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} placeholder="Wpisz zawodnika…" />
           <button disabled={!txt.trim()}>Wybieram</button>
           {txt.trim() && taken.has(txt.trim().toLowerCase()) && <p className="err">Ten zawodnik jest już wybrany.</p>}
         </form>}
+        {me > 0 && d.clock > 0 && <p className="muted small">Twój czas: {fmt(cur === me && left !== null ? left : bank(me))}</p>}
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
-        <h3 className="dh">OSTATNIE PICKI</h3>
-        <div className="recent">{picks.filter(p => p.player || p.skipped).sort((x, y) => y.no - x.no).slice(0, full ? 0 : 6).map((p, i) => (
-          <div key={p.no} className={'rp2' + (i === 0 ? ' new' : '') + (p.team === me ? ' minep' : '')}>
-            <span className="no">{p.no}</span>
-            <p className={p.player ? '' : 'skip'}>{p.player || 'pominięty · do dobrania'}{p.from_list && <span className="star"> ★</span>}
-              <small>#{p.team} · {p.player ? hhmm(p.at) : 'czas minął'}</small></p>
-          </div>))}
-          {!picks.some(p => p.player || p.skipped) && <p className="muted small">Jeszcze nikt nie wybrał.</p>}
-        </div>
-        <button className="bigbtn" onClick={() => setFull(f => !f)}>{full ? 'Ukryj tablicę' : 'Pełna tablica po rundach'}</button>
-        {full && <>
         <div className="board"><table>
-            <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
-            <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
-              <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && d.status === 'live' ? ' curRow' : '')}>
-                <th className="pos">#{t}{d.clock > 0 && <small>{fmt(t === cur && left !== null ? left : bank(t))}</small>}</th>
-                {Array.from({ length: d.rounds }, (_, r) => {
-                  const k = r * d.teams + (teamOf(d, r * d.teams + 1) === 1 ? t : d.teams - t + 1)
-                  return <Cell key={r}>{cell(k)}</Cell>
-                })}
-              </tr>))}</tbody>
-          </table></div>
-        </>}
+          <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
+          <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
+            <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && d.status === 'live' ? ' curRow' : '')}>
+              <th className="pos">#{t}{d.clock > 0 && <small>{fmt(t === cur && left !== null ? left : bank(t))}</small>}</th>
+              {Array.from({ length: d.rounds }, (_, r) => {
+                const k = r * d.teams + (teamOf(d, r * d.teams + 1) === 1 ? t : d.teams - t + 1)
+                return <Cell key={r}>{cell(k)}</Cell>
+              })}
+            </tr>))}</tbody>
+        </table></div>
         <p className="muted small">* pick z listy życzeń. Kolejność {d.mode === 'abba' ? 'ABBA: 1→N, N→1, N→1, 1→N' : 'ABAB: 1→N, N→1, 1→N…'}.</p>
       </>}
 
