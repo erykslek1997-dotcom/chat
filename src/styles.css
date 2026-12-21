@@ -279,3 +279,58 @@ header .mebtn{margin-left:0}
 .inpick input:focus{outline:none;border:0}
 .inpick input.dup{color:#ef5b5b}
 .inpick input::placeholder{color:#9aa0a6}
+/* ===== odświeżenie wyglądu (tylko CSS) ===== */
+:root{--bg:#121315;--panel:#1a1b1e;--line:#2a2c30;--text:#e9e9eb;--muted:#8e9096;--me:#3a63d8;--other:#222327;--ann:#d9b45a}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.005em}
+header{background:var(--bg);border-color:var(--line)}
+.me{background:var(--panel);border-color:var(--line)}
+/* karty u góry */
+.cards{background:var(--bg);border-color:var(--line);gap:4px;padding:6px 10px}
+.cards button{background:transparent;border:0;border-radius:8px;color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.03em;padding:8px 12px}
+.cards button.on{background:var(--panel);color:var(--text);border:0;box-shadow:inset 0 -2px 0 var(--text)}
+.cards button.turn{background:var(--me);color:#fff;animation:none}
+/* czat */
+.bubble{background:var(--other);border-radius:16px}
+.mine .bubble{background:var(--me)}
+.ann{background:#221d12;border-color:#5c4b25;border-radius:12px}
+.compose{border-color:var(--line)}
+input{background:var(--panel);border-color:var(--line);border-radius:10px}
+/* draft */
+.dhead{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important}
+.dhead.mine{border-color:var(--me)!important}
+.board{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--bg)!important}
+.board table{border-collapse:separate!important;border-spacing:0}
+.board th,.board td{border:0!important;border-right:1px solid #232428!important;border-bottom:1px solid #232428!important;padding:7px 8px!important}
+.board thead th{background:#18191c!important;color:var(--muted)!important;font-weight:500!important;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.board th.pos{background:#18191c!important;color:var(--text)!important}
+.board th.pos small{color:var(--muted)!important}
+.board td.lp,.board td.at{color:#6a6c72!important;font-size:11px}
+.board tbody tr:nth-child(even) td{background:#16171a}
+.board td.cur{background:#1c2540!important;box-shadow:inset 0 0 0 2px var(--me)}
+.board tr.meRow th.pos{box-shadow:inset 3px 0 0 var(--me);color:var(--text)!important}
+.board tr.curRow th.pos{background:#1c2540!important}
+.dtabs button{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.dtabs button.on{border-color:var(--me)}
+/* składy */
+.subtabs{background:var(--bg)!important;border-color:var(--line)!important}
+.subtabs button{border-radius:8px!important;color:var(--muted)!important}
+.subtabs button.on{background:var(--panel)!important;color:var(--text)!important;box-shadow:inset 0 -2px 0 var(--text)}
+.rot .chips button{background:transparent!important;border:1px solid var(--line)!important;border-radius:8px!important;color:var(--muted)}
+.rot .chips button.on{background:var(--panel)!important;color:var(--text)!important;border-color:var(--text)!important}
+.rot .chips button.me{box-shadow:none!important}
+.rot .grid table,.rtab{border-collapse:collapse}
+.rtab th,.rtab td{border-color:var(--line)!important;background:var(--bg)!important}
+.rtab th.rn{color:var(--muted)!important;font-weight:600}
+.rtab thead th{color:var(--muted)!important;font-weight:500}
+.rtab tr.benchstart td,.rtab tr.benchstart th{border-top:2px solid #3a3c42!important}
+.rtab input,.rtab textarea.rline{color:var(--text)}
+.rtab input:focus,.rtab textarea.rline:focus{outline:2px solid var(--me)!important;background:#161a26!important}
+.byround summary{color:var(--muted)}
+.rhead{color:var(--muted);letter-spacing:.06em}
+/* arkusze */
+.grid th{background:#18191c!important;color:var(--muted)!important}
+.grid td{border-color:#232428!important}
+.rosters,.rot,.rot .grid,.grid{background:var(--bg)!important}
+.rot .grid{padding:0 10px}
+.rtab{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+header .who,header .title{background:transparent}
