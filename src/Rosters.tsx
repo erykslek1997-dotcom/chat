@@ -109,20 +109,17 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
     if (fail(error)) c.clear(idx, ['p', 'c'])
   }
   const sum = Array.from({ length: Math.min(30, d.rounds) }).reduce((a: number, _, i) => a + (+c.val(20 + i, 'c').replace(',', '.') || 0), 0)
-  const empty = rows.size === 0
-  const fill = async () => { for (let i = 0; i < Math.min(30, d.rounds, teamPicks.length); i++) await sb.rpc('sq_set', { p_draft: d.id, p_team: team, p_slot: i, p_player: teamPicks[i], p_cap: null }) }
   return (
     <>
       <Chips d={d} team={team} setTeam={setTeam} me={me} />
       <LockInfo d={d} />
-      <datalist id="tp">{teamPicks.map(p => <option key={p} value={p} />)}</datalist>
       <div className="grid">
         <table className="rtab">
           <thead><tr><th className="corner" /><th>Drużyna {team}</th><th>CAP</th></tr></thead>
           <tbody>{Array.from({ length: Math.min(30, d.rounds) }, (_, i) => slotName(i)).map((pos, i) => (
             <tr key={i} className={i === 5 ? 'benchstart' : ''}>
               <th className="rn">{pos}</th>
-              <td><input list="tp" disabled={locked} value={c.val(20 + i, 'p')} maxLength={60}
+              <td><input disabled={locked} value={c.val(20 + i, 'p')} maxLength={60}
                 onChange={e => c.set(20 + i, 'p', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
               <td className="min"><input inputMode="decimal" disabled={locked} value={c.val(20 + i, 'c')}
                 onChange={e => c.set(20 + i, 'c', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
@@ -130,8 +127,6 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
           <tfoot><tr><th className="rn">Σ</th><td>Suma CAP</td><td className="min sum">{Math.round(sum * 100) / 100}</td></tr></tfoot>
         </table>
       </div>
-      {empty && teamPicks.length > 0 && !locked && <div className="lockset"><button onClick={fill}>Wstaw picki w kolejności wyboru</button></div>}
-      <details className="byround"><summary>Picki wszystkich po rundach</summary><ByRound d={d} picks={picks} me={me} /></details>
     </>
   )
 }

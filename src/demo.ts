@@ -120,9 +120,4 @@ if (DEMO) {
   const RealWS = window.WebSocket
   window.WebSocket = class extends RealWS { constructor(u: string | URL, p?: string | string[]) { super(String(u).includes('supabase.co') ? 'wss://invalid.localhost' : u, p) } } as typeof WebSocket
   setInterval(refresh, 5000)
-  addEventListener('DOMContentLoaded', () => {
-    const b = document.createElement('div'); b.textContent = 'DEMO'
-    b.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:999;background:#d9b45a;color:#111;font:700 11px system-ui;padding:2px 8px;border-radius:6px;pointer-events:none'
-    document.body.appendChild(b)
-  })
 }

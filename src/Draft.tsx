@@ -98,7 +98,7 @@ export default function Draft({ me }: { me: number }) {
       <td className="lp">{k}</td>
       <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} onClick={click}>
         {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur && myTurn && !admin ? <form onSubmit={pick} className="inpick">
-          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} placeholder="wpisz i Enter" className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
+          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
           : isCur ? '⏳' : ''}</td>
       <td className="at">{p && !p.skipped ? hhmm(p.at) + (p.from_list ? '*' : '') : ''}</td>
     </>
@@ -118,7 +118,6 @@ export default function Draft({ me }: { me: number }) {
             {left !== null && <b className={left < 60 ? 'low' : ''}>⏱ {fmt(left)}</b>}
           </div>}
         </div>
-        {me > 0 && d.clock > 0 && <p className="muted small">Twój czas: {fmt(cur === me && left !== null ? left : bank(me))}</p>}
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
@@ -159,7 +158,7 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
   const lines = t.split('\n').map(x => x.trim()).filter(Boolean)
   return <section className="wish">
     <p className="muted">Jeden zawodnik w linii, w kolejności. Widzisz ją tylko Ty. Z włączonym „auto” w Twojej turze system od razu bierze pierwszego wolnego z listy — bez zużywania czasu (pick z gwiazdką).</p>
-    <textarea rows={8} value={t} onChange={e => setT(e.target.value)} placeholder={'Larry Bird\nMagic Johnson\n…'} />
+    <textarea rows={8} value={t} onChange={e => setT(e.target.value)} />
     {lines.some(x => taken.has(x.toLowerCase())) && <p className="muted small">Już wybrani: {lines.filter(x => taken.has(x.toLowerCase())).join(', ')}</p>}
     <label className="check"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Auto: wybieraj za mnie z listy</label>
     <button onClick={save}>Zapisz listę</button>{ok && <span className="muted"> {ok}</span>}
@@ -180,7 +179,6 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         {d.status === 'paused' && <button onClick={() => call('draft_status', { p_id: d.id, p_status: 'live' })}>▶ Wznów</button>}
         <button className="ghost danger" onClick={() => call('draft_undo', { p_id: d.id }, 'Cofnąć ostatni pick?')}>↶ Cofnij pick</button>
       </div>
-      <p className="muted small">Stuknij komórkę w tabeli, żeby wpisać pick za zespół albo poprawić wcześniejszy.</p>
       {d.clock > 0 && <div className="line wrap">
         <span>Bonus po picku (min)</span>
         <input type="number" min={0} step={0.5} value={inc2 ?? d.inc / 60} onChange={e => setInc2(+e.target.value)} style={{ width: 80 }} />
@@ -195,14 +193,13 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
     </>}
     <h3>Nowy draft</h3>
     <div className="form">
-      <label>Nazwa<input value={name} onChange={e => setName(e.target.value)} placeholder="np. Grudzień" maxLength={60} /></label>
+      <label>Nazwa<input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></label>
       <label>Rundy<input type="number" min={1} max={30} value={rounds} onChange={e => setRounds(+e.target.value)} /></label>
       <label>Kolejność<select value={mode} onChange={e => setMode(e.target.value as any)}>
         <option value="abab">ABAB: 1→N, N→1, 1→N, N→1</option>
         <option value="abba">ABBA: 1→N, N→1, N→1, 1→N</option></select></label>
       <label>Czas na zespół (minuty, 0 = bez limitu)<input type="number" min={0} value={min} onChange={e => setMin(+e.target.value)} /></label>
       <label>Dodatkowy czas po każdym picku (minuty, np. 0.5 = 30 s)<input type="number" min={0} step={0.5} value={inc} onChange={e => setInc(+e.target.value)} /></label>
-      <p className="muted small">Liczba zespołów = obecna liczba zespołów w czacie. Zegar szachowy: czas leci tylko w turze zespołu. Po każdym picku zespół dostaje bonus. Gdy czas się skończy, zespół traci miejsce w kolejce, ale pick może dobrać później.</p>
       <button disabled={!name.trim()} onClick={async () => {
         const { data, error } = await sb.rpc('draft_create', { p_name: name.trim(), p_rounds: rounds, p_mode: mode, p_min: min, p_inc: Math.round(inc * 60) })
         if (err(error)) { setName(''); onNew(data as number) }
