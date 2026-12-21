@@ -260,3 +260,15 @@ header .mebtn{margin-left:0}
 .grid.sq td{min-width:120px}
 .grid td.skip{color:#f28b82;font-style:italic}
 .soon{padding:40px 20px}
+.rpos{display:grid;gap:8px;padding:0 8px}
+.rp{background:#1f2023;border:1px solid #3c4043;border-radius:8px;padding:6px}
+.rph{display:flex;justify-content:space-between;padding:2px 4px 6px;font-size:14px}
+.rph .sum.ok,.total.ok{color:#81c995}.rph .sum.bad,.total.bad{color:#f28b82}
+.rpl{display:flex;gap:6px;margin-bottom:4px}
+.rpl input{flex:1;min-width:0;background:#000;border:1px solid #3c4043;color:#e8eaed;border-radius:6px;padding:7px;font-size:14px}
+.rpl input.m{flex:0 0 64px;text-align:right}
+.rpl input:disabled{color:#9aa0a6}
+.total{text-align:right;font-weight:700;padding:8px 12px;margin:0}
+.byround{padding:8px}
+.byround summary{cursor:pointer;color:#8ab4f8;padding:6px 0}
+.byround .grid{max-height:60vh;overflow:auto}

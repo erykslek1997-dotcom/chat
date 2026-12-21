@@ -1862,6 +1862,23 @@ create or replace function public.rot_lock(p_draft bigint, p_at timestamptz) ret
 language plpgsql security definer set search_path = public as $$
 begin perform public.need_admin(); update drafts set rot_lock = p_at where id = p_draft; end $$;
 
+-- składy: idx 20..29 = PG,SG,SF,PF,C,6th..10th (zawodnik + CAP)
+alter table public.rotations add column if not exists cap numeric(6,2);
+alter table public.rotations drop constraint if exists rotations_idx_check;
+alter table public.rotations add constraint rotations_idx_check check (idx between 0 and 29);
+create or replace function public.sq_set(p_draft bigint, p_team int, p_slot int, p_player text, p_cap numeric) returns void
+language plpgsql security definer set search_path = public as $$
+declare d drafts; pl text := nullif(left(trim(coalesce(p_player, '')), 60), '');
+begin
+  if not public.in_game() then raise exception 'brak dostępu'; end if;
+  select * into d from drafts where id = p_draft;
+  if d.id is null or p_team < 1 or p_team > d.teams or p_slot < 0 or p_slot > 9 then raise exception 'zły skład'; end if;
+  if d.rot_lock is not null and now() >= d.rot_lock and not public.is_admin() then raise exception 'Składy są już zablokowane.'; end if;
+  if pl is null and p_cap is null then delete from rotations where draft_id = p_draft and team = p_team and idx = 20 + p_slot;
+  else insert into rotations (draft_id, team, idx, player, cap, at) values (p_draft, p_team, 20 + p_slot, pl, least(999, greatest(0, p_cap)), now())
+         on conflict (draft_id, team, idx) do update set player = excluded.player, cap = excluded.cap, at = now(); end if;
+end $$;
+
 do $$ begin alter publication supabase_realtime add table public.rotations; exception when duplicate_object then null; end $$;
 
 -- ===== start =====
@@ -1939,7 +1956,7 @@ grant execute on function
   public.edit_msg(bigint, text), public.delete_msg(bigint),
   public.sheet_create(text), public.sheet_rename(bigint, text), public.sheet_delete(bigint), public.sheet_move(bigint, int),
   public.sheet_grow(bigint, int, int), public.sheet_set(bigint, int, int, text),
-  public.rot_set(bigint, int, int, text, int), public.rot_lock(bigint, timestamptz)
+  public.rot_set(bigint, int, int, text, int), public.rot_lock(bigint, timestamptz), public.sq_set(bigint, int, int, text, numeric)
 to authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
 
