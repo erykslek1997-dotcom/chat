@@ -3,7 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui } from './ui'
 
-type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab' | 'abba'; clock: number; status: 'setup' | 'live' | 'paused' | 'done'; cur: number; turn_at: string | null; created_at: string }
+type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab' | 'abba'; clock: number; inc: number; status: 'setup' | 'live' | 'paused' | 'done'; cur: number; turn_at: string | null; created_at: string }
 type Pk = { no: number; team: number; player: string | null; at: string; from_list: boolean; skipped: boolean }
 type Ck = { team: number; left_sec: number }
 
@@ -97,7 +97,7 @@ export default function Draft({ me }: { me: number }) {
     return <>
       <td className="lp">{k}</td>
       <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} onClick={click}>
-        {p?.player ? p.player : p?.skipped ? 'pominięty' : isCur ? '⏳' : ''}</td>
+        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur ? '⏳' : ''}</td>
       <td className="at">{p && !p.skipped ? hhmm(p.at) + (p.from_list ? '*' : '') : ''}</td>
     </>
   }
@@ -110,7 +110,7 @@ export default function Draft({ me }: { me: number }) {
       {!d && <p className="center muted">{admin ? 'Nie ma jeszcze draftu — załóż go niżej.' : 'Nie ma jeszcze draftu.'}</p>}
       {d && <>
         <div className={'dhead' + (myTurn ? ' mine' : '')}>
-          <div><b>{d.name}</b><small>{STATUS[d.status]} · {d.rounds} rund · {d.mode.toUpperCase()}{d.clock ? ` · ${fmt(d.clock)} na zespół` : ''}</small></div>
+          <div><b>{d.name}</b><small>{STATUS[d.status]} · {d.rounds} rund · {d.mode.toUpperCase()}{d.clock ? ` · ${fmt(d.clock)} na zespół` : ''}{d.clock && d.inc ? ` · +${fmt(d.inc)} po picku` : ''}</small></div>
           {d.status !== 'done' && d.status !== 'setup' && <div className="now">
             <span>Pick {d.cur}/{d.teams * d.rounds} · {myTurn ? 'TWOJA KOLEJ' : `wybiera #${cur}`}</span>
             {left !== null && <b className={left < 60 ? 'low' : ''}>⏱ {fmt(left)}</b>}
@@ -173,6 +173,7 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
 function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
   const [name, setName] = useState(''); const [rounds, setRounds] = useState(9); const [mode, setMode] = useState<'abab' | 'abba'>('abab'); const [min, setMin] = useState(60)
   const [team, setTeam] = useState(1); const [add, setAdd] = useState(10)
+  const [inc, setInc] = useState(1); const [inc2, setInc2] = useState<number | null>(null)
   const call = async (fn: string, args: object, ask?: string) => { if (ask && !await ui.confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
   return <section className="dadmin">
     {d && d.status !== 'done' && <>
@@ -184,6 +185,11 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         <button className="ghost danger" onClick={() => call('draft_undo', { p_id: d.id }, 'Cofnąć ostatni pick?')}>↶ Cofnij pick</button>
       </div>
       <p className="muted small">Stuknij komórkę w tabeli, żeby wpisać pick za zespół albo poprawić wcześniejszy.</p>
+      {d.clock > 0 && <div className="line wrap">
+        <span>Bonus po picku (min)</span>
+        <input type="number" min={0} step={0.5} value={inc2 ?? d.inc / 60} onChange={e => setInc2(+e.target.value)} style={{ width: 80 }} />
+        <button disabled={inc2 === null} onClick={async () => { await call('draft_set_inc', { p_id: d.id, p_sec: Math.round((inc2 ?? 0) * 60) }); setInc2(null) }}>Zapisz</button>
+      </div>}
       {d.clock > 0 && <div className="line wrap">
         <span>Dodaj czas zespołowi #</span>
         <input type="number" min={1} max={d.teams} value={team} onChange={e => setTeam(+e.target.value)} style={{ width: 70 }} />
@@ -199,9 +205,10 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         <option value="abab">ABAB: 1→N, N→1, 1→N, N→1</option>
         <option value="abba">ABBA: 1→N, N→1, N→1, 1→N</option></select></label>
       <label>Czas na zespół (minuty, 0 = bez limitu)<input type="number" min={0} value={min} onChange={e => setMin(+e.target.value)} /></label>
-      <p className="muted small">Liczba zespołów = obecna liczba zespołów w czacie. Zegar szachowy: czas leci tylko w turze zespołu. Gdy się skończy, tura przepada (pick można dobrać później).</p>
+      <label>Dodatkowy czas po każdym picku (minuty, np. 0.5 = 30 s)<input type="number" min={0} step={0.5} value={inc} onChange={e => setInc(+e.target.value)} /></label>
+      <p className="muted small">Liczba zespołów = obecna liczba zespołów w czacie. Zegar szachowy: czas leci tylko w turze zespołu. Po każdym picku zespół dostaje bonus. Gdy czas się skończy, zespół traci miejsce w kolejce, ale pick może dobrać później.</p>
       <button disabled={!name.trim()} onClick={async () => {
-        const { data, error } = await sb.rpc('draft_create', { p_name: name.trim(), p_rounds: rounds, p_mode: mode, p_min: min })
+        const { data, error } = await sb.rpc('draft_create', { p_name: name.trim(), p_rounds: rounds, p_mode: mode, p_min: min, p_inc: Math.round(inc * 60) })
         if (err(error)) { setName(''); onNew(data as number) }
       }}>Załóż draft</button>
     </div>

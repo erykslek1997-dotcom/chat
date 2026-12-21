@@ -362,6 +362,7 @@ create table if not exists public.drafts (
   turn_at timestamptz,
   created_at timestamptz not null default now()
 );
+alter table public.drafts add column if not exists inc int not null default 0; -- bonus sekund po każdym picku
 create table if not exists public.draft_clock (
   draft_id bigint not null references public.drafts (id) on delete cascade,
   team int not null,
@@ -405,6 +406,13 @@ create or replace function public.draft_team(d public.drafts, k int) returns int
 language sql immutable as $$
   select case when (case d.mode when 'abba' then ((k - 1) / d.teams) % 4 in (1, 2) else ((k - 1) / d.teams) % 2 = 1 end)
     then d.teams - ((k - 1) % d.teams) else ((k - 1) % d.teams) + 1 end
+$$;
+
+-- bonus czasu po picku (ustawia admin)
+create or replace function public.draft_bonus(p_id bigint, p_team int) returns void
+language sql security definer set search_path = public as $$
+  update draft_clock c set left_sec = c.left_sec + d.inc from drafts d
+    where d.id = p_id and c.draft_id = p_id and c.team = p_team and d.clock > 0 and d.inc > 0
 $$;
 
 create or replace function public.draft_say(p text) returns void
@@ -452,6 +460,7 @@ begin
     end if;
     if pl is not null then
       insert into draft_picks (draft_id, no, team, player, from_list) values (p_id, d.cur, t, pl, true);
+      perform public.draft_bonus(p_id, t);
       lg := lg || '#' || t || ': ' || pl || ' ⭐ · ';
       continue;
     end if;
@@ -483,6 +492,7 @@ begin
   end if;
   perform public.draft_spend(p_id);
   insert into draft_picks (draft_id, no, team, player) values (p_id, d.cur, t, pl);
+  perform public.draft_bonus(p_id, t);
   perform public.draft_advance(p_id, '#' || t || ': ' || pl || ' · ');
 end $$;
 
@@ -517,7 +527,7 @@ begin
     perform public.draft_tick_core(r.id);
   end loop;
 end $$;
-revoke all on function public.draft_tick_core(bigint), public.draft_tick_all() from public, anon, authenticated;
+revoke all on function public.draft_tick_core(bigint), public.draft_tick_all(), public.draft_bonus(bigint, int) from public, anon, authenticated;
 
 -- dobranie pominiętego picka później
 create or replace function public.draft_fill(p_id bigint, p_no int, p_player text) returns void
@@ -530,6 +540,7 @@ begin
   if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
   if public.draft_taken(p_id, pl) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
   update draft_picks set player = pl, skipped = false, at = now() where draft_id = p_id and no = p_no;
+  perform public.draft_bonus(p_id, t);
   perform public.draft_say('#' || t || ' dobrał pick ' || p_no || ': ' || pl);
 end $$;
 
@@ -554,13 +565,14 @@ begin
 end $$;
 
 -- ===== draft: admin =====
-create or replace function public.draft_create(p_name text, p_rounds int, p_mode text, p_min int) returns bigint
+drop function if exists public.draft_create(text, int, text, int);
+create or replace function public.draft_create(p_name text, p_rounds int, p_mode text, p_min int, p_inc int default 0) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare n int; i bigint;
 begin
   perform public.need_admin();
   select count(*) into n from teams;
-  insert into drafts (name, teams, rounds, mode, clock) values (trim(p_name), n, p_rounds, p_mode, greatest(0, p_min) * 60) returning id into i;
+  insert into drafts (name, teams, rounds, mode, clock, inc) values (trim(p_name), n, p_rounds, p_mode, greatest(0, p_min) * 60, least(86400, greatest(0, p_inc))) returning id into i;
   insert into draft_clock (draft_id, team, left_sec) select i, g, greatest(0, p_min) * 60 from generate_series(1, n) g;
   return i;
 end $$;
@@ -595,6 +607,7 @@ begin
     if pl is null then raise exception 'Wpisz zawodnika.'; end if;
     perform public.draft_spend(p_id);
     insert into draft_picks (draft_id, no, team, player) values (p_id, p_no, t, pl);
+    perform public.draft_bonus(p_id, t);
     perform public.draft_advance(p_id, '#' || t || ': ' || pl || ' (wpisał admin) · ');
   elsif p_no < d.cur or d.status in ('setup', 'done') then
     insert into draft_picks (draft_id, no, team, player, skipped) values (p_id, p_no, t, pl, pl is null)
@@ -616,6 +629,10 @@ begin
     turn_at = case when status = 'live' then now() end where id = p_id;
   perform public.draft_say('Admin cofnął pick ' || k || ' — wybiera #' || public.draft_team(d, k));
 end $$;
+
+create or replace function public.draft_set_inc(p_id bigint, p_sec int) returns void
+language plpgsql security definer set search_path = public as $$
+begin perform public.need_admin(); update drafts set inc = least(86400, greatest(0, p_sec)) where id = p_id; end $$;
 
 create or replace function public.draft_add_time(p_id bigint, p_team int, p_min int) returns void
 language plpgsql security definer set search_path = public as $$
@@ -1809,7 +1826,7 @@ grant execute on function
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int),
   public.in_game(), public.draft_pick(bigint, text), public.draft_tick(bigint), public.draft_fill(bigint, int, text),
   public.draft_wish_get(bigint), public.draft_wish_set(bigint, text[], boolean),
-  public.draft_create(text, int, text, int), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
+  public.draft_create(text, int, text, int, int), public.draft_set_inc(bigint, int), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
   public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint),
   public.chat_id(), public.team_names(), public.my_nick(), public.admin_names(), public.set_avatar(text),
   public.edit_msg(bigint, text), public.delete_msg(bigint)
