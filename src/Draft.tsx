@@ -212,7 +212,9 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
 function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
   const [name, setName] = useState(''); const [rounds, setRounds] = useState(10); const [mode, setMode] = useState<'abab' | 'abba'>('abba'); const [min, setMin] = useState(480)
   const [team, setTeam] = useState(1); const [add, setAdd] = useState(10)
-  const [at, setAt] = useState('2027-01-02T12:42')
+  const FIRST = Date.now() < Date.parse('2027-01-02T12:42') ? '2027-01-02T12:42' : ''
+  const [at, setAt] = useState(FIRST), [newAt, setNewAt] = useState(FIRST)
+  const future = (v: string) => { if (Date.parse(v) > Date.now()) return true; ui.alert('Ta data już minęła.'); return false }
   const [inc, setInc] = useState(20); const [inc2, setInc2] = useState<number | null>(null)
   const call = async (fn: string, args: object, ask?: string) => { if (ask && !await ui.confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
   return <section className="dadmin">
@@ -227,7 +229,7 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
       {d.status === 'setup' && <div className="line wrap">
         <span>{d.start_at ? 'Ruszy sam: ' + day(d.start_at) : 'Start automatyczny'}</span>
         <input type="datetime-local" value={at} onChange={e => setAt(e.target.value)} style={{ width: 250 }} />
-        <button disabled={!at} onClick={() => call('draft_set_start', { p_id: d.id, p_at: new Date(at).toISOString() })}>Ustaw</button>
+        <button disabled={!at} onClick={() => { if (future(at)) call('draft_set_start', { p_id: d.id, p_at: new Date(at).toISOString() }) }}>Ustaw</button>
         {d.start_at && <button className="ghost danger" onClick={() => call('draft_set_start', { p_id: d.id, p_at: null })}>Usuń</button>}
       </div>}
       {d.clock > 0 && <div className="line wrap">
@@ -251,9 +253,13 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         <option value="abba">ABBABABABA: 1→N, N→1, N→1, 1→N, N→1…</option></select></label>
       <label>Czas na zespół (minuty, 0 = bez limitu)<input type="number" min={0} value={min} onChange={e => setMin(+e.target.value)} /></label>
       <label>Dodatkowy czas po każdym picku (minuty, np. 0.5 = 30 s)<input type="number" min={0} step={0.5} value={inc} onChange={e => setInc(+e.target.value)} /></label>
+      <label>Start o czasie (puste = ruszasz ręcznie)<input type="datetime-local" value={newAt} onChange={e => setNewAt(e.target.value)} /></label>
       <button disabled={!name.trim()} onClick={async () => {
+        if (newAt && !future(newAt)) return
         const { data, error } = await sb.rpc('draft_create', { p_name: name.trim(), p_rounds: rounds, p_mode: mode, p_min: min, p_inc: Math.round(inc * 60) })
-        if (err(error)) { setName(''); onNew(data as number) }
+        if (!err(error)) return
+        if (newAt) await call('draft_set_start', { p_id: data, p_at: new Date(newAt).toISOString() })
+        setName(''); onNew(data as number)
       }}>Załóż draft</button>
     </div>
     {d && <button className="ghost danger" onClick={() => call('draft_delete', { p_id: d.id }, `Usunąć draft „${d.name}” na zawsze?`)}>Usuń ten draft</button>}
