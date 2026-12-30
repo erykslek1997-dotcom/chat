@@ -404,3 +404,13 @@ header .who,header .title{background:transparent}
 }
 @media (max-width:899px){.plist.n4{--w:40px;--cap:58px}.n4 .prow .num{font-size:15px}}
 @media (max-width:389px){.plist.n4{--w:34px;--cap:50px}.n4 .prow .num{font-size:13px}}
+/* telefon: wyraźny podział wierszy, kolumny CAP i nagłówka */
+@media (max-width:899px){
+  .plist{--l:40px}
+  .phead{background:#1c1f27;border-bottom:0}.phead button{color:#a4aab8}
+  .prow{height:62px;border-bottom:0;background:#0c0d10}.prow:nth-child(odd){background:#171a21}
+  .prow .cp{align-self:stretch;background:#ffffff0d}.phead .cap{background:#ffffff0d}
+  .prow .num{color:#dfe2ea}
+  .prow .tm{font-size:14px;border-bottom:1px solid #0c0d10}
+}
+@media (max-width:389px){.plist{--l:34px}.prow .tm{font-size:12px}}
