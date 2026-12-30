@@ -365,6 +365,7 @@ create table if not exists public.drafts (
   created_at timestamptz not null default now()
 );
 alter table public.drafts add column if not exists inc int not null default 0; -- bonus sekund po każdym picku
+alter table public.drafts add column if not exists start_at timestamptz; -- automatyczny start; zegar liczy się od tej chwili
 create table if not exists public.draft_clock (
   draft_id bigint not null references public.drafts (id) on delete cascade,
   team int not null,
@@ -575,6 +576,12 @@ language plpgsql security definer set search_path = public as $$
 declare d drafts; t int; lf int;
 begin
   select * into d from drafts where id = p_id for update;
+  if d.status = 'setup' and d.start_at <= now() then
+    update drafts set status = 'live' where id = p_id;
+    perform public.draft_advance(p_id, 'Start draftu „' || d.name || '”! ');
+    update drafts set turn_at = d.start_at where id = p_id and status = 'live';
+    return;
+  end if;
   if d.status <> 'live' or d.clock = 0 or d.turn_at is null then return; end if;
   t := public.draft_team(d, d.cur);
   select left_sec into lf from draft_clock where draft_id = p_id and team = t;
@@ -590,7 +597,7 @@ create or replace function public.draft_tick_all() returns void
 language plpgsql security definer set search_path = public as $$
 declare r record;
 begin
-  for r in select id from drafts where status = 'live' and clock > 0 and turn_at is not null loop
+  for r in select id from drafts where (status = 'live' and clock > 0 and turn_at is not null) or (status = 'setup' and start_at <= now()) loop
     perform public.draft_tick_core(r.id);
   end loop;
 end $$;
@@ -699,6 +706,9 @@ begin
   perform public.draft_say('Admin cofnął pick ' || k || ' — wybiera #' || public.draft_team(d, k));
 end $$;
 
+create or replace function public.draft_set_start(p_id bigint, p_at timestamptz) returns void
+language plpgsql security definer set search_path = public as $$
+begin perform public.need_admin(); update drafts set start_at = p_at where id = p_id and status = 'setup'; end $$;
 create or replace function public.draft_set_inc(p_id bigint, p_sec int) returns void
 language plpgsql security definer set search_path = public as $$
 begin perform public.need_admin(); update drafts set inc = least(86400, greatest(0, p_sec)) where id = p_id; end $$;
@@ -2030,7 +2040,7 @@ grant execute on function
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int),
   public.in_game(), public.draft_pick(bigint, text), public.draft_tick(bigint), public.draft_fill(bigint, int, text),
   public.draft_wish_get(bigint), public.draft_wish_set(bigint, text[], boolean),
-  public.draft_create(text, int, text, int, int), public.draft_set_inc(bigint, int), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
+  public.draft_create(text, int, text, int, int), public.draft_set_inc(bigint, int), public.draft_set_start(bigint, timestamptz), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
   public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint),
   public.chat_id(), public.team_names(), public.my_nick(), public.admin_names(), public.set_avatar(text),
   public.edit_msg(bigint, text), public.delete_msg(bigint),

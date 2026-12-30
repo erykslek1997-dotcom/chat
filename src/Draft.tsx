@@ -3,7 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui } from './ui'
 
-type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab' | 'abba'; clock: number; inc: number; status: 'setup' | 'live' | 'paused' | 'done'; cur: number; turn_at: string | null; created_at: string }
+type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab' | 'abba'; clock: number; inc: number; status: 'setup' | 'live' | 'paused' | 'done'; cur: number; turn_at: string | null; start_at?: string | null; created_at: string }
 type Pk = { no: number; team: number; player: string | null; at: string; from_list: boolean; skipped: boolean }
 type Ck = { team: number; left_sec: number }
 
@@ -17,6 +17,8 @@ const fmt = (s: number) => {
   s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60
   return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0')
 }
+const fmtLong = (s: number) => { const n = Math.floor(Math.max(0, s) / 86400); return (n ? `${n} d ` : '') + fmt(s - n * 86400) }
+const day = (s: string) => new Date(s).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 const STATUS = { setup: 'Przygotowanie', live: 'Trwa', paused: 'Wstrzymany', done: 'Zakończony' }
 const err = (e: { message: string } | null) => { if (e) ui.alert(e.message); return !e }
@@ -74,10 +76,11 @@ export default function Draft({ me }: { me: number }) {
   const bank = (team: number) => clock.find(c => c.team === team)?.left_sec ?? 0
   const left = d && d.clock > 0 && d.turn_at && d.status === 'live' ? bank(cur) - (now - Date.parse(d.turn_at)) / 1000 : null
   const myTurn = !!d && d.status === 'live' && cur === me
-  // koniec czasu: zgłaszamy serwerowi, on sprawdza sam (raz na kilka sekund)
+  const toStart = d?.status === 'setup' && d.start_at ? (Date.parse(d.start_at) - now) / 1000 : null
+  // koniec czasu albo pora startu: zgłaszamy serwerowi, on sprawdza sam (raz na kilka sekund)
   const lastTick = useRef(0)
   useEffect(() => {
-    if (d && left !== null && left <= 0 && now - lastTick.current > 4000) { lastTick.current = now; sb.rpc('draft_tick', { p_id: d.id }) }
+    if (d && ((left !== null && left <= 0) || (toStart !== null && toStart <= 0)) && now - lastTick.current > 4000) { lastTick.current = now; sb.rpc('draft_tick', { p_id: d.id }) }
   }, [now])
 
   // tabela sama przewija się do bieżącej rundy (gdy runda się zmieni) i pilnuje, żeby było widać wiersz wybierającego
@@ -157,6 +160,7 @@ export default function Draft({ me }: { me: number }) {
             <span>Pick {d.cur}/{d.teams * d.rounds} · {myTurn ? 'TWOJA KOLEJ' : `wybiera #${cur}`}</span>
             {left !== null && <b className={left < 60 ? 'low' : ''}>⏱ {fmt(left)}</b>}
           </div>}
+          {toStart !== null && <div className="now"><span>Start {day(d.start_at!)}</span><b>⏱ {fmtLong(toStart)}</b></div>}
         </div>
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
@@ -177,7 +181,7 @@ export default function Draft({ me }: { me: number }) {
 
       <div className="dtabs">
         {d && me > 0 && d.status !== 'done' && <button className={tab === 'wish' ? 'on' : ''} onClick={() => setTab(tab === 'wish' ? '' : 'wish')}>⭐ Moja lista</button>}
-        {admin && <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab(tab === 'admin' ? '' : 'admin')}>⚙ Draft — admin</button>}
+        {admin && <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab(tab === 'admin' ? '' : 'admin')}>⚙ Admin</button>}
       </div>
       {tab === 'wish' && d && <Wish d={d} taken={taken} />}
       {tab === 'admin' && <DAdmin d={d} onNew={id => { setSel(id); loadList() }} />}
@@ -208,6 +212,7 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
 function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
   const [name, setName] = useState(''); const [rounds, setRounds] = useState(10); const [mode, setMode] = useState<'abab' | 'abba'>('abba'); const [min, setMin] = useState(480)
   const [team, setTeam] = useState(1); const [add, setAdd] = useState(10)
+  const [at, setAt] = useState('2027-01-02T12:42')
   const [inc, setInc] = useState(20); const [inc2, setInc2] = useState<number | null>(null)
   const call = async (fn: string, args: object, ask?: string) => { if (ask && !await ui.confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
   return <section className="dadmin">
@@ -219,6 +224,12 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         {d.status === 'paused' && <button onClick={() => call('draft_status', { p_id: d.id, p_status: 'live' })}>▶ Wznów</button>}
         <button className="ghost danger" onClick={() => call('draft_undo', { p_id: d.id }, 'Cofnąć ostatni pick?')}>↶ Cofnij pick</button>
       </div>
+      {d.status === 'setup' && <div className="line wrap">
+        <span>{d.start_at ? 'Ruszy sam: ' + day(d.start_at) : 'Start automatyczny'}</span>
+        <input type="datetime-local" value={at} onChange={e => setAt(e.target.value)} style={{ width: 250 }} />
+        <button disabled={!at} onClick={() => call('draft_set_start', { p_id: d.id, p_at: new Date(at).toISOString() })}>Ustaw</button>
+        {d.start_at && <button className="ghost danger" onClick={() => call('draft_set_start', { p_id: d.id, p_at: null })}>Usuń</button>}
+      </div>}
       {d.clock > 0 && <div className="line wrap">
         <span>Bonus po picku (min)</span>
         <input type="number" min={0} step={0.5} value={inc2 ?? d.inc / 60} onChange={e => setInc2(+e.target.value)} style={{ width: 80 }} />
