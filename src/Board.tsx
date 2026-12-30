@@ -34,6 +34,17 @@ export function findPlayer(text: string): number {
   return inside.length === 1 ? inside[0] : -1
 }
 
+// oficjalne zdjęcie NBA: z sezonu 2015/16 (ostatni klub, potem wcześniejsze), dalej najnowsze, na końcu sam skrót klubu
+const NBA: Record<string, number> = {
+  ATL: 37, BOS: 38, NOP: 40, CHI: 41, DAL: 42, DEN: 43, GSW: 44, HOU: 45, LAC: 46, LAL: 47, MIA: 48, MIL: 49, MIN: 50, BRK: 51, NYK: 52,
+  ORL: 53, IND: 54, PHI: 55, PHO: 56, POR: 57, SAC: 58, SAS: 59, OKC: 60, TOR: 61, UTA: 62, MEM: 63, WAS: 64, DET: 65, CHO: 66, CLE: 39,
+}
+function Face({ id, clubs }: { id: number; clubs: string[] }) {
+  const [k, setK] = useState(0)
+  const path = [...clubs.slice().reverse().map(c => `16106127${NBA[c]}/2015`), 'latest'][k]
+  return <span className="tm">{path ? <img key={k} src={`https://cdn.nba.com/headshots/nba/${path}/260x190/${id}.png`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setK(k + 1)} /> : clubs[clubs.length - 1]}</span>
+}
+
 // karta BOARD: lista graczy do wyboru; wybrani w najnowszym drafcie są skreśleni
 export default function Board() {
   const [out, setOut] = useState<Set<number>>(new Set())
@@ -90,8 +101,8 @@ export default function Board() {
           const first = sp < 0 ? '' : p[0].slice(0, sp), last = p[0].slice(sp + 1)
           return (
             <div key={k} className={'prow' + (out.has(k) ? ' out' : '')} style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}>
-              <span className="tm">{club}</span>
-              <span className="pn"><small>{[first, p[1], clubs.length > 1 && clubs.join(' / ')].filter(Boolean).join(' · ')}</small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
+              <Face id={p[16] as number} clubs={clubs} />
+              <span className="pn"><small>{[first, p[1], clubs.join('/')].filter(Boolean).join(' · ')}</small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
               <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
               {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
             </div>)
