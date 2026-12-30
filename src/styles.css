@@ -498,7 +498,7 @@ header .who,header .title{background:transparent}
   .app.dash .prow .cp{font-size:15px;font-weight:700}.app.dash .prow .num{font-size:14px;color:var(--text);border:0}
 }
 @media (min-width:1700px) and (min-height:860px){
-  .app.dash{--row:32px;grid-template-columns:var(--L,360px) minmax(0,1fr) var(--R,490px);grid-template-rows:auto minmax(0,1fr) var(--B)}
+  .app.dash{--row:clamp(32px,calc((100vh - 262px)/(var(--teams,16) + 5)),72px);--fs:clamp(14px,min(calc(var(--row)*.42),.7vw),24px);grid-template-columns:var(--L,calc(var(--fs)*25.7)) minmax(0,1fr) var(--R,calc(var(--fs)*35));grid-template-rows:auto minmax(0,1fr) var(--B)}
   .app.dash>.bcol{grid-column:var(--board-c);grid-row:var(--board-r)}
   .app.dash>.rcol{grid-column:var(--roster-c);grid-row:var(--roster-r)}
   .app.dash .dtabs{height:44px}.app.dash .bcol .plist>*{--n:174px}.app.dash .dtabs button{height:32px}.app.dash .draft>.dsel{bottom:6px;height:32px}
@@ -523,3 +523,21 @@ header .who,header .title{background:transparent}
   .app.dash .rcol .squad .rtab th.rn{justify-content:center}.app.dash .rcol .squad .rtab td.min{width:auto;justify-content:flex-end}.app.dash .rcol .squad .rtab thead th:last-child{justify-content:flex-end}
   .app.dash .rcol .rtab{border-bottom:0}
 }}
+/* duży ekran: litery i wiersze rosną razem z oknem, żeby 16 drużyn i skład wypełniły wysokość */
+@media (min-width:1700px) and (min-height:860px){
+  .app.dash .board table{min-width:100%;font-size:var(--fs)!important}
+  .app.dash .board th.pos{min-width:calc(var(--fs)*6.8)}.app.dash .board tbody th.pos small{float:none;position:absolute;right:10px;top:0;margin:0;line-height:var(--row);font-size:calc(var(--fs) - 2px)}.app.dash .board td.lp,.app.dash .board td.at{font-size:calc(var(--fs) - 2px)!important}
+  .app.dash .board thead th,.app.dash .phead button,.app.dash .rtab thead th,.app.dash .rhead{font-size:calc(var(--fs) - 2px)!important}
+  .app.dash .dhead b,.app.dash .dhead .now{font-size:calc(var(--fs) + 1px)}.app.dash .dhead .now b{font-size:calc(var(--fs) + 4px)}.app.dash .dhead small{font-size:calc(var(--fs) - 1px)}
+  .app.dash main{font-size:calc(var(--fs) + 1px)}.app.dash .ann{font-size:calc(var(--fs) + 1px)}.app.dash .sys,.app.dash .name{font-size:calc(var(--fs) - 1px)}
+  .app.dash .rtab input,.app.dash .rtab textarea.rline{font-size:calc(var(--fs) + 1px)}.app.dash .rtab th.rn{font-size:calc(var(--fs) - 1px)}.app.dash .rtab tfoot td{font-size:calc(var(--fs) + 1px)}
+  .app.dash .rcol .rtab input{height:calc(var(--row) - 1px)}.app.dash .rcol .rtab textarea.rline{line-height:calc(var(--row) - 1px)}
+  .app.dash .rot .chips button,.app.dash .rot .chips button.on,.app.dash .subtabs button,.app.dash .ppos button,.app.dash .pbar input,.app.dash .dtabs button{font-size:var(--fs)}
+  .app.dash .bcol .plist>*{--l:calc(var(--row)*1.2);--n:calc(var(--fs)*12.4);--cap:calc(var(--fs)*3.45);--w:calc(var(--fs)*3.07)}
+  .app.dash .pn .fn,.app.dash .pn b,.app.dash .pn b.lg,.app.dash .pn b.xl,.app.dash .prow .num{font-size:var(--fs)}.app.dash .pn .meta{font-size:calc(var(--fs) - 2px)}.app.dash .prow .cp{font-size:calc(var(--fs) + 1px)}
+  .app.dash>.cards button,.app.dash .pinbar,.app.dash .dsel,.app.dash>header .nm{font-size:var(--fs)!important}
+  .app.dash .bubble time,.app.dash .bubble small,.app.dash .ann small,.app.dash .quote{font-size:calc(var(--fs) - 3px)}
+  .app.dash .compose textarea,.app.dash .compose input{font-size:calc(var(--fs) + 1px)}
+  .app.dash .rcol .rot .chips button,.app.dash .rcol .rot .chips button.on{width:calc(var(--fs)*2.75)}
+  .app.dash .rtab thead th,.app.dash .rhead,.app.dash .board thead th{line-height:1;overflow:hidden}
+}

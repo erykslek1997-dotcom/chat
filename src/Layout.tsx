@@ -30,7 +30,7 @@ export function useLayout() {
   const swap = (a: string, b: string) => {
     const o = lay.order.slice(), i = o.indexOf(a), j = o.indexOf(b), z = o.length - 1; if (i < 0 || j < 0 || i === j) return
     o[i] = b; o[j] = a
-    const w = wide(kind), ends = Math.min(i, j) === 0 && Math.max(i, j) === z
+    const w = wide(), ends = Math.min(i, j) === 0 && Math.max(i, j) === z
     set({ ...lay, order: o, ...(ends ? { L: lay.R || w.R, R: lay.L || w.L } : {}) })
   }
   const cell = (i: number) => kind === 'big' ? [[1, '2/4'], [2, '2/3'], [2, '3/4'], [3, '2/4']][i] : [i + 1, '2/4']
@@ -43,13 +43,17 @@ export function useLayout() {
   style['--B'] = lay.B ? `min(${lay.B}px,70vh)` : bottom === 'roster' ? 'fit-content(46vh)' : '40vh'
   return { kind, lay, set, swap, reset, style: style as CSSProperties, cls: bottom === 'roster' && !lay.B ? ' fitb' : '' }
 }
-const wide = (k: Kind) => k === 'big' ? { L: 360, R: 490 } : { L: Math.round(Math.min(420, Math.max(320, innerWidth * .26))), R: 384 }
+// szerokości, które kolumny mają teraz naprawdę (domyślne zależą od ekranu)
+const wide = () => {
+  const c = getComputedStyle(document.querySelector('.app.dash')!).gridTemplateColumns.split(' ').map(parseFloat)
+  return { L: Math.round(c[0]) || 360, R: Math.round(c[2]) || 400 }
+}
 
 // niewidoczne uchwyty na krawędziach: przeciągnięcie zmienia rozmiar, dwuklik wraca do domyślnego
 export function Splitters({ l }: { l: ReturnType<typeof useLayout> }) {
   const drag = (k: 'L' | 'R' | 'B') => (e: PE<HTMLDivElement>) => {
     if (e.button !== 0) return
-    e.preventDefault(); const el = e.currentTarget, app = el.parentElement!.getBoundingClientRect(), w = wide(l.kind)
+    e.preventDefault(); const el = e.currentTarget, app = el.parentElement!.getBoundingClientRect(), w = wide()
     el.setPointerCapture(e.pointerId); el.classList.add('on')
     const start = l.lay; let last = start, moved = false; const x0 = e.clientX, y0 = e.clientY
     const L = start.L || w.L, R = start.R || w.R

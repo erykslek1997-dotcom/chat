@@ -91,6 +91,7 @@ export default function Draft({ me }: { me: number }) {
     const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) + Math.abs(el.clientHeight - h) < 2) return; w = el.clientWidth; h = el.clientHeight; clearTimeout(t); t = window.setTimeout(() => { shown.current = ''; setSize(x => x + 1) }, 80) })
     ro.observe(el); return () => { ro.disconnect(); clearTimeout(t) }
   }, [d?.id])
+  useEffect(() => { if (d) document.documentElement.style.setProperty('--teams', String(d.teams)) }, [d?.teams]) // wysokość wiersza na dużym ekranie zależy od liczby drużyn
   const ready = font && (curNo < 2 || picks.length > 0)
   useEffect(() => {
     const el = boardRef.current; if (!el || !d || !curNo || !ready) return
