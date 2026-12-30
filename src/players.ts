@@ -1,4 +1,4 @@
-// gracze sezonu 2015/16: [zawodnik, pozycja, kluby, CAP w mln $, PKT, ZB, AS, PRZ, BLK, STR, FG%, 3P%, FT%, TS%, MIN, mecze, numer NBA (zdjęcie)]
+// gracze sezonu 2015/16: [zawodnik, pozycja, kluby, CAP w mln $ (Curry: ustalone 20), PKT, ZB, AS, PRZ, BLK, STR, FG%, 3P%, FT%, TS%, MIN, mecze, numer NBA (zdjęcie)]
 // null: brak danych albo mniej niż 25 rzutów danego typu
 export type P = [string, string, string, ...(number | null)[]]
 export const PLAYERS: P[] = [
@@ -66,7 +66,7 @@ export const PLAYERS: P[] = [
   ["Kemba Walker", "PG", "CHO", 12, 20.9, 4.4, 5.2, 1.6, 0.5, 2.1, 42.7, 37.1, 84.7, 55.4, 35.6, 81, 202689],
   ["Kyle Lowry", "PG", "TOR", 12, 21.2, 4.7, 6.4, 2.1, 0.4, 2.9, 42.7, 38.8, 81.1, 57.8, 37, 77, 200768],
   ["Andre Iguodala", "SF", "GSW", 11.7, 7, 4, 3.4, 1.1, 0.3, 1.2, 47.8, 35.1, 61.4, 56.5, 26.6, 65, 2738],
-  ["Stephen Curry", "PG", "GSW", 11.4, 30.1, 5.4, 6.7, 2.1, 0.2, 3.3, 50.4, 45.4, 90.8, 66.9, 34.2, 79, 201939],
+  ["Stephen Curry", "PG", "GSW", 20, 30.1, 5.4, 6.7, 2.1, 0.2, 3.3, 50.4, 45.4, 90.8, 66.9, 34.2, 79, 201939],
   ["Kenneth Faried", "PF", "DEN", 11.2, 12.5, 8.7, 1.2, 0.5, 0.9, 1.4, 55.8, null, 61.3, 57.7, 25.3, 67, 202702],
   ["Marcin Gortat", "C", "WAS", 11.2, 13.5, 9.9, 1.4, 0.6, 1.3, 1.6, 56.7, null, 70.5, 59.2, 30.1, 75, 101162],
   ["Nikola Vucevic", "C", "ORL", 11.2, 18.2, 8.9, 2.8, 0.8, 1.1, 1.9, 51, null, 75.3, 53.1, 31.3, 65, 202696],

@@ -26,18 +26,18 @@ if (DEMO) {
     { id: 9, room_id: 'r', team: 1737, ann: false, body: '#3 śpi? 🗿', created_at: T(2) },
   ]
   const reacs: any[] = [{ message_id: 3, team: 4800, emoji: '😂' }, { message_id: 3, team: 7227, emoji: '😂' }, { message_id: 8, team: 1737, emoji: '💯' }]
-  // draft jak prawdziwy (16 drużyn, 9 rund, ABBA), ale gracze losowani na ślepo i za każdym razem inaczej — żadnych podpowiedzi
-  const TEAMS = 16, ROUNDS = 9, START = 44
-  const teamOf = (k: number) => { const r = Math.floor((k - 1) / TEAMS), i = (k - 1) % TEAMS; return r % 4 === 0 || r % 4 === 3 ? i + 1 : TEAMS - i }
+  // draft jak prawdziwy (16 drużyn, 10 rund, ABBABABABA), ale gracze losowani na ślepo i za każdym razem inaczej — żadnych podpowiedzi
+  const TEAMS = 16, ROUNDS = 10, START = 44
+  const teamOf = (k: number) => { const r = Math.floor((k - 1) / TEAMS), i = (k - 1) % TEAMS; return r === 1 || (r > 1 && r % 2 === 0) ? TEAMS - i : i + 1 }
   let pool: { name: string; cap: number | null }[] = []
   const free = () => pool.filter(p => !picks.some(x => x.player === p.name))
   const picks: any[] = [], rots: any[] = []
-  const draft: any = { id: 1, name: 'Demo', teams: TEAMS, rounds: ROUNDS, mode: 'abba', clock: 3600, inc: 30, status: 'live', cur: START, turn_at: new Date().toISOString(), created_at: T(200), rot_lock: null }
-  const clock = Array.from({ length: TEAMS }, (_, i) => ({ team: i + 1, left_sec: 900 + (i * 733) % 2600 }))
+  const draft: any = { id: 1, name: 'Demo', teams: TEAMS, rounds: ROUNDS, mode: 'abba', clock: 28800, inc: 1200, status: 'live', cur: START, turn_at: new Date().toISOString(), created_at: T(200), rot_lock: null }
+  const clock = Array.from({ length: TEAMS }, (_, i) => ({ team: i + 1, left_sec: 9000 + (i * 3733) % 19000 }))
   const shuffle = <X,>(a: X[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
   let wish: string[] = []
   const ready = import('./players').then(({ PLAYERS }) => {
-    pool = shuffle(PLAYERS.map(p => ({ name: p[0], cap: p[3] as number | null })))
+    pool = shuffle(PLAYERS.filter(p => (p[15] as number) >= 35).map(p => ({ name: p[0], cap: p[3] as number | null })))
     for (let k = 1; k < START; k++) picks.push({ draft_id: 1, no: k, team: teamOf(k), player: pool[k - 1].name, skipped: false, from_list: k % 11 === 0, at: T((START - k) * 4) })
     // składy i rotacje też bez sensu: pozycje i minuty z losowania
     for (let t = 1; t <= TEAMS; t++) {

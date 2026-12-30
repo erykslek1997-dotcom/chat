@@ -113,7 +113,7 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
     <>
       <Chips d={d} team={team} setTeam={setTeam} me={me} />
       <LockInfo d={d} />
-      <div className="grid squad" style={{ '--half': Math.ceil((Math.min(30, d.rounds) + 1) / 2) } as React.CSSProperties}>
+      <div className="grid squad" style={{ '--half': Math.max(5, Math.min(30, d.rounds) - 4) } as React.CSSProperties}>
         <table className="rtab">
           <thead><tr><th className="corner" /><th>Drużyna {team}</th><th>CAP</th></tr></thead>
           <tbody>{Array.from({ length: Math.min(30, d.rounds) }, (_, i) => slotName(i)).map((pos, i) => (

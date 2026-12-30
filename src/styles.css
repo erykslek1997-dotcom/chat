@@ -370,8 +370,8 @@ header .who,header .title{background:transparent}
   .board table{font:500 14px var(--t)!important}
   .board th,.board td{height:var(--row);padding:0 10px!important}
   .board thead th{height:30px;font-size:12px!important;font-weight:600!important;letter-spacing:.03em}
-  .board th.pos{font-weight:700;border-right-color:#33363f!important}
-  .board tbody th.pos small{display:inline;float:right;margin-left:16px;font-size:12px;line-height:20px;font-weight:500}
+  .board th.pos{font-weight:700;min-width:112px;border-right-color:#33363f!important}
+  .board tbody th.pos small{display:inline;float:right;margin-left:10px;font-size:12px;line-height:20px;font-weight:500}
   .board td.lp{text-align:right;padding-right:6px!important;border-right:0!important}.board td.lp,.board td.at{font-size:12px!important}
   .board thead th:nth-child(3n+2){text-align:right;padding-right:6px!important}
   .board td.pl,.board td.at{border-right:0!important}.board td.at{border-right:1px solid #33363f!important}
@@ -530,6 +530,7 @@ header .who,header .title{background:transparent}
   .app.dash .rcol .rhead+.grid{grid-column:2;grid-row:2;border-left:1px solid #33363f}
   .app.dash .rcol .squad .rtab{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:30px repeat(var(--half),var(--row));grid-auto-flow:column}
   .app.dash .rcol .squad .rtab>*{display:contents}
+  .app.dash .rcol .squad .rtab tr.benchstart,.app.dash .rcol .squad .rtab tr.benchstart~tr,.app.dash .rcol .squad .rtab tfoot tr{grid-column:2}.app.dash .rcol .squad .rtab tr.benchstart{grid-row:2}
   .app.dash .rcol .squad .rtab tr{display:grid;grid-template-columns:48px minmax(0,1fr) 72px}.app.dash .rcol .squad .rtab thead tr{grid-column:1/-1}
   .app.dash .rcol .squad .rtab th,.app.dash .rcol .squad .rtab td{display:flex;align-items:center;height:auto;border-top:0!important}
   .app.dash .rcol .squad .rtab th.rn{justify-content:center}.app.dash .rcol .squad .rtab td.min{width:auto;justify-content:flex-end}.app.dash .rcol .squad .rtab thead th:last-child{justify-content:flex-end}

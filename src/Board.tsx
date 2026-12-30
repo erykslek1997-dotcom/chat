@@ -10,6 +10,7 @@ const COLORS: Record<string, string> = {
 const LIGHT = new Set(['GSW', 'IND', 'SAS', 'NYK'])
 const POS = ['', 'PG', 'SG', 'SF', 'PF', 'C']
 const CAP = 3
+const GAMES = 35 // tylu meczów w sezonie wymagają zasady draftu
 const WIDE = 900
 // [kolumna, nagłówek, czy przed nią linia]
 const COLS: [number, string, boolean?][] = [
@@ -87,7 +88,7 @@ export default function Board() {
     const s = norm(q), { i, d } = sort, num = (v: string, e: number) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : e }
     const lo = num(from, -Infinity), hi = num(to, Infinity)
     return PLAYERS.map((_, k) => k)
-      .filter(k => (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
+      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
       .sort((a, b) => {
         if (!i) return PLAYERS[a][0].localeCompare(PLAYERS[b][0], 'pl') * d
         if (i === 1) return (POS.indexOf(PLAYERS[a][1].split('/')[0]) - POS.indexOf(PLAYERS[b][1].split('/')[0])) * d || (PLAYERS[b][CAP] as number) - (PLAYERS[a][CAP] as number)

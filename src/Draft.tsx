@@ -7,9 +7,10 @@ type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab'
 type Pk = { no: number; team: number; player: string | null; at: string; from_list: boolean; skipped: boolean }
 type Ck = { team: number; left_sec: number }
 
+// abba: ABBABABABA, czyli po drugiej rundzie zwykły wężyk
 export const teamOf = (d: { teams: number; mode: string }, k: number) => {
   const r = Math.floor((k - 1) / d.teams), i = (k - 1) % d.teams
-  const rev = d.mode === 'abba' ? r % 4 === 1 || r % 4 === 2 : r % 2 === 1
+  const rev = d.mode === 'abba' ? r === 1 || (r > 1 && r % 2 === 0) : r % 2 === 1
   return rev ? d.teams - i : i + 1
 }
 const fmt = (s: number) => {
@@ -95,7 +96,7 @@ export default function Draft({ me }: { me: number }) {
   useEffect(() => {
     if (!d) return
     const r = document.documentElement.style, n = Math.min(30, d.rounds)
-    r.setProperty('--teams', String(d.teams)); r.setProperty('--shalf', String(Math.ceil((n + 1) / 2))); r.setProperty('--sall', String(n + 6))
+    r.setProperty('--teams', String(d.teams)); r.setProperty('--shalf', String(Math.max(5, n - 4))); r.setProperty('--sall', String(n + 6))
   }, [d?.teams, d?.rounds])
   const ready = font && (curNo < 2 || picks.length > 0)
   useEffect(() => {
@@ -204,9 +205,9 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
 }
 
 function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
-  const [name, setName] = useState(''); const [rounds, setRounds] = useState(9); const [mode, setMode] = useState<'abab' | 'abba'>('abab'); const [min, setMin] = useState(60)
+  const [name, setName] = useState(''); const [rounds, setRounds] = useState(10); const [mode, setMode] = useState<'abab' | 'abba'>('abba'); const [min, setMin] = useState(480)
   const [team, setTeam] = useState(1); const [add, setAdd] = useState(10)
-  const [inc, setInc] = useState(1); const [inc2, setInc2] = useState<number | null>(null)
+  const [inc, setInc] = useState(20); const [inc2, setInc2] = useState<number | null>(null)
   const call = async (fn: string, args: object, ask?: string) => { if (ask && !await ui.confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
   return <section className="dadmin">
     {d && d.status !== 'done' && <>
@@ -235,7 +236,7 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
       <label>Rundy<input type="number" min={1} max={30} value={rounds} onChange={e => setRounds(+e.target.value)} /></label>
       <label>Kolejność<select value={mode} onChange={e => setMode(e.target.value as any)}>
         <option value="abab">ABAB: 1→N, N→1, 1→N, N→1</option>
-        <option value="abba">ABBA: 1→N, N→1, N→1, 1→N</option></select></label>
+        <option value="abba">ABBABABABA: 1→N, N→1, N→1, 1→N, N→1…</option></select></label>
       <label>Czas na zespół (minuty, 0 = bez limitu)<input type="number" min={0} value={min} onChange={e => setMin(+e.target.value)} /></label>
       <label>Dodatkowy czas po każdym picku (minuty, np. 0.5 = 30 s)<input type="number" min={0} step={0.5} value={inc} onChange={e => setInc(+e.target.value)} /></label>
       <button disabled={!name.trim()} onClick={async () => {

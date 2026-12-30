@@ -349,7 +349,7 @@ create policy photos_list on storage.objects for select to authenticated
 
 
 -- ===== draft =====
--- kolejność: ABAB = 1→N, N→1, 1→N…; ABBA = 1→N, N→1, N→1, 1→N (co 4 rundy)
+-- kolejność: ABAB = 1→N, N→1, 1→N…; ABBA = ABBABABABA: 1→N, N→1, N→1, 1→N, N→1… (od rundy 2 zwykły wężyk)
 create table if not exists public.drafts (
   id bigint generated always as identity primary key,
   name text not null check (char_length(name) between 1 and 60),
@@ -404,7 +404,7 @@ create policy draft_picks_read on public.draft_picks for select to authenticated
 -- który zespół ma pick nr k
 create or replace function public.draft_team(d public.drafts, k int) returns int
 language sql immutable as $$
-  select case when (case d.mode when 'abba' then ((k - 1) / d.teams) % 4 in (1, 2) else ((k - 1) / d.teams) % 2 = 1 end)
+  select case when (case d.mode when 'abba' then (k - 1) / d.teams = 1 or ((k - 1) / d.teams > 1 and (k - 1) / d.teams % 2 = 0) else ((k - 1) / d.teams) % 2 = 1 end)
     then d.teams - ((k - 1) % d.teams) else ((k - 1) % d.teams) + 1 end
 $$;
 
