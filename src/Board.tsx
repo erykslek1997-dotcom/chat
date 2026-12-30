@@ -15,9 +15,11 @@ const WIDE = 900
 // [kolumna, nagłówek, czy przed nią linia]
 const COLS: [number, string, boolean?][] = [
   [4, 'PKT', true], [5, 'ZB'], [6, 'AS'], [7, 'PRZ', true], [8, 'BLK'],
-  [10, 'FG%', true], [11, '3P%'], [12, 'FT%'], [13, 'TS%'], [14, 'MIN', true], [15, 'M'], [9, 'STR'],
+  [10, 'FG%', true], [11, '3P%'], [12, 'FT%'], [13, 'TS%'], [14, 'MIN', true], [15, 'M'], [9, 'STR'], [17, 'BPM'],
 ]
-const fmt = (v: P[number], i: number) => v == null ? '–' : i === 15 ? String(v) : (v as number).toFixed(1).replace('.', ',')
+// po kliknięciu: dwa rzędy po sześć, mecze stoją przy klubie
+const MORE = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17].map(i => COLS.find(c => c[0] === i)!)
+const fmt = (v: P[number], i: number) => v == null ? '–' : i === 15 ? String(v) : (v as number).toFixed(1).replace('.', ',').replace('-', '−')
 
 // nazwiska bez wielkości liter, znaków i roczników: "Kawhi Leonard 15-17" → "kawhi leonard"
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ł/g, 'l').replace(/[^a-z]+/g, ' ').trim()
@@ -49,6 +51,7 @@ export default function Board() {
   const [out, setOut] = useState<Set<number>>(new Set())
   const [q, setQ] = useState('')
   const [pos, setPos] = useState('')
+  const [rook, setRook] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [open, setOpen] = useState<Set<number>>(new Set())
@@ -88,14 +91,14 @@ export default function Board() {
     const s = norm(q), { i, d } = sort, num = (v: string, e: number) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : e }
     const lo = num(from, -Infinity), hi = num(to, Infinity)
     return PLAYERS.map((_, k) => k)
-      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
+      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!rook || ROOKIES.has(PLAYERS[k][0])) && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
       .sort((a, b) => {
         if (!i) return PLAYERS[a][0].localeCompare(PLAYERS[b][0], 'pl') * d
         if (i === 1) return (POS.indexOf(PLAYERS[a][1].split('/')[0]) - POS.indexOf(PLAYERS[b][1].split('/')[0])) * d || (PLAYERS[b][CAP] as number) - (PLAYERS[a][CAP] as number)
         const x = PLAYERS[a][i] as number | null, y = PLAYERS[b][i] as number | null
         return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * d || (PLAYERS[b][4] as number) - (PLAYERS[a][4] as number)
       })
-  }, [q, pos, sort, from, to])
+  }, [q, pos, rook, sort, from, to])
   const head = (i: number, t: string, cls = '') => (
     <button key={i} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
       {t}</button>)
@@ -110,7 +113,7 @@ export default function Board() {
             <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" />
           </label>
         </div>
-        <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'WSZYSCY'}</button>)}</div>
+        <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'WSZYSCY'}</button>)}<button className={'r' + (rook ? ' on' : '')} onClick={() => setRook(v => !v)}>ROOKIE</button></div>
       </div>
       {!wide ? <div className="pscroll">
         <div className="lhead">{head(0, 'ZAWODNIK', 'l')}{head(1, 'POZ')}{head(CAP, 'CAP')}</div>
@@ -122,8 +125,8 @@ export default function Board() {
                 <span className="ln">{p[0]}{ROOKIES.has(p[0]) && <small>R</small>}</span><span className="lp">{p[1]}</span><span className="lc">{fmt(p[CAP], CAP)}</span>
               </button>
               {on && <div className="lmore">
-                <div className="lface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')}</span></div>
-                <div className="lstats">{COLS.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i], i)}</span>)}</div>
+                <div className="lface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')} · mecze: {p[15]}</span></div>
+                <div className="lstats">{MORE.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i], i)}</span>)}</div>
               </div>}
             </div>)
         })}
@@ -137,7 +140,7 @@ export default function Board() {
           return (
             <div key={k} className={'prow' + (out.has(k) ? ' out' : '')} style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}>
               <Face id={p[16] as number} clubs={clubs} />
-              <span className="pn"><small><span className="fn">{first}</span><span className="meta">{p[1]} · {clubs.join('/')}{ROOKIES.has(p[0]) && ' · R'}</span></small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
+              <span className="pn"><small><span className="fn">{first}</span><span className="meta">{p[1]} · {clubs.join('/')}{ROOKIES.has(p[0]) && <em> · R</em>}</span></small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
               <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
               {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
             </div>)
