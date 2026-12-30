@@ -99,7 +99,7 @@ export default function Board() {
           return (
             <div key={k} className={'prow' + (out.has(k) ? ' out' : '')} style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}>
               <Face id={p[16] as number} clubs={clubs} />
-              <span className="pn"><small>{[first, p[1], clubs.join('/')].filter(Boolean).join(' · ')}</small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
+              <span className="pn"><small><span className="fn">{first}</span><span className="meta">{p[1]} · {clubs.join('/')}</span></small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
               <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
               {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
             </div>)

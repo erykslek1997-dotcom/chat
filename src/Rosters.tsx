@@ -100,7 +100,7 @@ function useCells(rows: Map<number, Rot>, f: (r: Rot | undefined, k: string) => 
 function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[]; rots: Rot[]; team: number; setTeam: (t: number) => void; me: number; admin: boolean }) {
   const locked = !!d.rot_lock && Date.now() >= Date.parse(d.rot_lock) && !admin
   const rows = new Map(rots.filter(r => r.team === team && r.idx >= 20).map(r => [r.idx, r]))
-  const c = useCells(rows, (r, k) => k === 'p' ? r?.player || '' : r?.cap != null ? String(r.cap) : '', [team, d.id])
+  const c = useCells(rows, (r, k) => k === 'p' ? r?.player || '' : r?.cap != null ? String(r.cap).replace('.', ',') : '', [team, d.id])
   const teamPicks = picks.filter(p => p.team === team && p.player).sort((a, b) => a.no - b.no).map(p => p.player!)
   const save = async (i: number) => {
     const idx = 20 + i, p = c.val(idx, 'p'), m = c.val(idx, 'c').replace(',', '.'), r = rows.get(idx)
@@ -124,7 +124,7 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
               <td className="min"><input inputMode="decimal" disabled={locked} value={c.val(20 + i, 'c')}
                 onChange={e => c.set(20 + i, 'c', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
             </tr>))}</tbody>
-          <tfoot><tr><th className="rn">Σ</th><td>Suma CAP</td><td className="min sum">{Math.round(sum * 100) / 100}</td></tr></tfoot>
+          <tfoot><tr><th className="rn">Σ</th><td>Suma CAP</td><td className="min sum">{String(Math.round(sum * 100) / 100).replace('.', ',')}</td></tr></tfoot>
         </table>
       </div>
     </>

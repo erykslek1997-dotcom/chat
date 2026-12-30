@@ -446,6 +446,7 @@ header .who,header .title{background:transparent}
 .plist .phead .cap,.prow .cp{background:color-mix(in srgb,#fff 5%,var(--bg))}
 .prow .tm{display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--k);font-weight:700;font-size:13px;border-bottom:1px solid var(--bg1)}
 .pn{min-width:0;display:flex;flex-direction:column;justify-content:center;padding-left:10px}.pn small,.pn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn .fn:not(:empty)+.meta::before{content:' · '}
 .pn small{font-size:12px;font-weight:500;color:var(--muted);line-height:17px}.pn b{font-size:17px;font-weight:700;line-height:23px;text-transform:uppercase}.pn b.lg{font-size:14px}.pn b.xl{font-size:12px;letter-spacing:-.02em}
 .prow .cp,.prow .num{display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .prow i{font-style:normal}.prow .tm img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}.prow.out img{filter:grayscale(1);opacity:.35}.prow .cp{font-size:23px;font-weight:700;color:#fff}.prow .num{font-size:16px;font-weight:500;color:#eceef4}
@@ -463,4 +464,33 @@ header .who,header .title{background:transparent}
   .plist .phead .cap,.prow .cp{background:none}.prow .cp{font-size:28px}.prow .tm{font-size:17px;border:0}
   .pn,.plist .phead .l{padding-left:16px}.pn small{font-size:12.5px}.pn b,.pn b.lg,.pn b.xl{font-size:20px;line-height:24px;letter-spacing:0}
   .plist .g1{border-left:1px solid #2b2e37}
+}
+/* dashboard: wszystkie kolumny w jednym stylu */
+@media (min-width:1100px){
+  .app.dash,.app.dash button,.app.dash input,.app.dash textarea,.app.dash select{font-family:var(--t)}
+  .app.dash>.cards button{font-size:14px;font-weight:600}
+  /* czat: ten sam rozmiar pisma co tabele, bez kolorowych ramek */
+  .app.dash main{font-size:15px;padding:10px 12px}
+  .app.dash .bubble{border-radius:10px;padding:6px 10px}
+  .app.dash .sys,.app.dash .ann{background:none;border:0;border-radius:0;color:var(--muted);font-size:13px;padding:6px 0;margin:4px 0;align-self:stretch;max-width:none;text-align:left}
+  .app.dash .ann{color:var(--text);font-size:15px;border-left:2px solid var(--ann);padding:2px 10px}
+  .app.dash .compose>button:not(:last-child),.app.dash .dtabs button:not(.on),.app.dash .pinbar>span:first-child,.app.dash .now b:not(.low){filter:grayscale(1)}
+  .app.dash .compose>button,.app.dash .compose>*,.app.dash .dtabs button{border-radius:8px}
+  .app.dash .dtabs button{height:36px;padding:0 14px;font-size:14px;font-weight:600}
+  .app.dash .compose button{width:36px;height:36px}.app.dash .compose>*{max-height:36px}.app.dash .compose{gap:6px}
+  .app.dash .compose textarea,.app.dash .compose input{font-size:15px;padding-top:6px;padding-bottom:6px;min-height:36px}
+  /* BOARD jak draft i składy: wiersz 34 px, małe zdjęcie bez tła, cienkie linie */
+  .app.dash .plist{background:var(--bg)}
+  .app.dash .plist>*{--l:40px;--n:166px;--cap:48px;--w:43px;--bg1:var(--bg);--bg2:#16171a}
+  .app.dash .pbar input{font-size:14px;padding:0 14px}
+  .app.dash .ppos{border-bottom:1px solid var(--line)}.app.dash .ppos button{height:36px;font-size:14px;letter-spacing:0}
+  .app.dash .phead{--bg:#18191c;border-bottom:1px solid var(--line)}.app.dash .phead button{height:30px;font-size:12px;letter-spacing:.03em;border:0!important;color:var(--muted)}.app.dash .phead button.on{color:var(--text)}
+  .app.dash .prow{height:var(--row);border-bottom:1px solid #232428}
+  .app.dash .prow .tm{background:var(--bg);border:0;font-size:11px;color:var(--muted)}.app.dash .prow .tm img{object-fit:cover}
+  .app.dash .pn{flex-direction:row;justify-content:flex-start;align-items:center;gap:4px;padding-left:8px;white-space:nowrap;overflow:hidden;font-size:14px;font-weight:500}
+  .app.dash .pn small{display:contents}.app.dash .pn .fn{order:1;font-size:14px;color:var(--text);line-height:1}.app.dash .pn b{color:var(--text)}.app.dash .pn b,.app.dash .pn b.lg,.app.dash .pn b.xl{order:2;font-size:14px;font-weight:500;line-height:1;letter-spacing:0;text-transform:none;overflow:visible}
+  .app.dash .pn .meta{order:3;font-size:12px;color:#6a6c72;overflow:hidden;text-overflow:ellipsis;padding-left:4px}.app.dash .pn .meta::before{content:none!important}
+  .app.dash .phead .l{padding-left:8px}
+  .app.dash .plist .phead .cap,.app.dash .prow .cp{background:var(--bg)}
+  .app.dash .prow .cp{font-size:15px;font-weight:700}.app.dash .prow .num{font-size:14px;color:var(--text);border:0}
 }
