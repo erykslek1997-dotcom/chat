@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { sb } from './supabase'
 import { ui } from './ui'
-import { teamOf } from './Draft'
 import { Sheet as Grid, SheetMenu, type Sh } from './Sheets'
 
 type D = { id: number; name: string; teams: number; rounds: number; mode: string; status: string; rot_lock: string | null }
-type Pk = { no: number; team: number; player: string | null }
 type Rot = { team: number; idx: number; player: string | null; minutes: number | null; cap: number | null }
 const POS = ['PG', 'SG', 'SF', 'PF', 'C']
 // limit CAP według numeru w drafcie (16 drużyn)
@@ -17,7 +15,6 @@ const fmtDT = (s: string) => new Date(s).toLocaleString('pl-PL', { day: '2-digit
 export default function Rosters({ me }: { me: number }) {
   const admin = me === 0
   const [d, setD] = useState<D | null>(null)
-  const [picks, setPicks] = useState<Pk[]>([])
   const [rots, setRots] = useState<Rot[]>([])
   const [sheets, setSheets] = useState<Sh[]>([])
   const [sub, setSub] = useState<string>(() => { try { return localStorage.getItem('czat.sub') || 'rot' } catch { return 'rot' } })
@@ -30,10 +27,8 @@ export default function Rosters({ me }: { me: number }) {
     const dd = (ds?.[0] as D) || null; setD(dd)
     const { data: sh } = await sb.from('sheets').select('*').order('pos'); setSheets((sh || []) as Sh[])
     if (!dd) return
-    const [{ data: p }, { data: r }] = await Promise.all([
-      sb.from('draft_picks').select('no,team,player').eq('draft_id', dd.id),
-      sb.from('rotations').select('team,idx,player,minutes,cap').eq('draft_id', dd.id)])
-    setPicks((p || []) as Pk[]); setRots((r || []) as Rot[])
+    const { data: r } = await sb.from('rotations').select('team,idx,player,minutes,cap').eq('draft_id', dd.id)
+    if (r) setRots(r as Rot[])
   }
   useEffect(() => {
     load()
@@ -41,7 +36,6 @@ export default function Rosters({ me }: { me: number }) {
     const later = () => { clearTimeout(t); t = window.setTimeout(load, 200) }
     const c = sb.channel('rost-' + Date.now())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'drafts' }, later)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'draft_picks' }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rotations' }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sheets' }, later)
       .subscribe()
@@ -68,9 +62,9 @@ export default function Rosters({ me }: { me: number }) {
       {cur ? <Grid key={cur.id} s={cur} />
         : !d ? <p className="center muted">Nie ma jeszcze draftu — składy i rotacje pojawią się po jego założeniu.</p>
         : <div className="rot">
-            <Squads d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
+            <Squads d={d} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} reload={load} />
             <h3 className="rhead">ROTACJA</h3>
-            <Rotation d={d} picks={picks} rots={rots} team={team} setTeam={setTeam} me={me} admin={admin} />
+            <Rotation d={d} rots={rots} team={team} admin={admin} reload={load} />
           </div>}
     </div>
   )
@@ -78,7 +72,6 @@ export default function Rosters({ me }: { me: number }) {
 
 const slotName = (i: number) => i < 5 ? POS[i] : (i + 1) + 'th'
 const enter = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()
-export const short = (n: string) => { const w = n.replace(/\s*\*?\s*\d{2}\s*-\s*\d{1,2}\s*$/, '').trim().split(/\s+/); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0] }
 
 function Chips({ d, team, setTeam, me }: { d: D; team: number; setTeam: (t: number) => void; me: number }) {
   return <div className="chips" style={{ '--cols': d.teams > 10 ? Math.ceil(d.teams / 2) : d.teams } as React.CSSProperties}>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
@@ -95,20 +88,21 @@ function useCells(rows: Map<number, Rot>, f: (r: Rot | undefined, k: string) => 
   useEffect(() => setEdit({}), deps)
   const val = (idx: number, k: string) => (idx + k) in edit ? edit[idx + k] : f(rows.get(idx), k)
   const set = (idx: number, k: string, v: string) => setEdit(x => ({ ...x, [idx + k]: v }))
-  const clear = (idx: number, ks: string[]) => setEdit(e => { const n = { ...e }; ks.forEach(k => delete n[idx + k]); return n })
-  return { val, set, clear }
+  // po zapisie pole znów pokazuje to, co jest na serwerze (chyba że ktoś zdążył pisać dalej)
+  const saved = (idx: number, was: Record<string, string>) => setEdit(e => { const n = { ...e }; for (const k in was) if (n[idx + k] === was[k]) delete n[idx + k]; return n })
+  return { val, set, saved }
 }
 
-function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[]; rots: Rot[]; team: number; setTeam: (t: number) => void; me: number; admin: boolean }) {
+function Squads({ d, rots, team, setTeam, me, admin, reload }: { d: D; rots: Rot[]; team: number; setTeam: (t: number) => void; me: number; admin: boolean; reload: () => Promise<void> }) {
   const locked = !!d.rot_lock && Date.now() >= Date.parse(d.rot_lock) && !admin
   const rows = new Map(rots.filter(r => r.team === team && r.idx >= 20).map(r => [r.idx, r]))
   const c = useCells(rows, (r, k) => k === 'p' ? r?.player || '' : r?.cap != null ? String(r.cap).replace('.', ',') : '', [team, d.id])
-  const teamPicks = picks.filter(p => p.team === team && p.player).sort((a, b) => a.no - b.no).map(p => p.player!)
   const save = async (i: number) => {
-    const idx = 20 + i, p = c.val(idx, 'p'), m = c.val(idx, 'c').replace(',', '.'), r = rows.get(idx)
+    const idx = 20 + i, p = c.val(idx, 'p'), raw = c.val(idx, 'c'), m = raw.replace(',', '.'), r = rows.get(idx)
     if ((r?.player || '') === p && (r?.cap != null ? String(r.cap) : '') === m) return
     const { error } = await sb.rpc('sq_set', { p_draft: d.id, p_team: team, p_slot: i, p_player: p, p_cap: m === '' || isNaN(+m) ? null : +m })
-    if (fail(error)) c.clear(idx, ['p', 'c'])
+    if (!fail(error)) return
+    await reload(); c.saved(idx, { p, c: raw })
   }
   const sum = Array.from({ length: Math.min(30, d.rounds) }).reduce((a: number, _, i) => a + (+c.val(20 + i, 'c').replace(',', '.') || 0), 0)
   const total = Math.round(sum * 100) / 100, limit = d.teams === LIMIT.length ? LIMIT[team - 1] : null
@@ -134,29 +128,11 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
   )
 }
 
-function ByRound({ d, picks, me }: { d: D; picks: Pk[]; me: number }) {
-  const byNo = new Map(picks.map(p => [p.no, p]))
-  return (
-    <div className="grid sq">
-      <table>
-        <thead><tr><th className="corner">Runda</th>{Array.from({ length: d.teams }, (_, i) => <th key={i} className={'col' + (i + 1 === me ? ' hl' : '')}>#{i + 1}</th>)}</tr></thead>
-        <tbody>{Array.from({ length: d.rounds }, (_, r) => (
-          <tr key={r}><th className="rn">{r + 1}</th>
-            {Array.from({ length: d.teams }, (_, i) => {
-              const p = picks.find(x => x.team === i + 1 && x.no > r * d.teams && x.no <= (r + 1) * d.teams) || byNo.get(-1)
-              return <td key={i} className={p && !p.player ? 'skip' : ''}>{p?.player || (p ? 'do dobrania' : '')}</td>
-            })}</tr>))}</tbody>
-      </table>
-    </div>
-  )
-}
-
 // rotacja jak w arkuszu: jedna linia na pozycję, "T. Porter 34 / F. VanVleet 14" (max 4 zawodników)
 const parseLine = (t: string) => t.split('/').map(x => x.trim()).filter(Boolean).map(x => {
   const m = x.match(/^(.*?)\s*(\d{1,2})$/); return m ? { p: m[1].trim(), m: +m[2] } : { p: x, m: null as number | null }
 })
-function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots: Rot[]; team: number; setTeam: (t: number) => void; me: number; admin: boolean }) {
-  void me; void picks
+function Rotation({ d, rots, team, admin, reload }: { d: D; rots: Rot[]; team: number; admin: boolean; reload: () => Promise<void> }) {
   const locked = !!d.rot_lock && Date.now() >= Date.parse(d.rot_lock) && !admin
   const rows = new Map(rots.filter(r => r.team === team && r.idx < 20).map(r => [r.idx, r]))
   const line = (pi: number) => [0, 1, 2, 3].map(s => rows.get(pi * 4 + s)).filter(r => r && (r.player || r.minutes != null))
@@ -168,12 +144,14 @@ function Rotation({ d, picks, rots, team, me, admin }: { d: D; picks: Pk[]; rots
     if (!(pi in edit) || edit[pi] === line(pi)) return
     const parts = parseLine(edit[pi])
     if (parts.length > 4) return ui.alert('Maksymalnie 4 zawodników na pozycję.')
+    const was = edit[pi]
     for (let s = 0; s < 4; s++) {
-      const x = parts[s]
+      const x = parts[s], r = rows.get(pi * 4 + s)
+      if ((x?.p || '') === (r?.player || '') && (x?.m ?? null) === (r?.minutes ?? null)) continue
       const { error } = await sb.rpc('rot_set', { p_draft: d.id, p_team: team, p_idx: pi * 4 + s, p_player: x?.p || '', p_min: x?.m ?? null })
       if (!fail(error)) return
     }
-    setEdit(e => { const n = { ...e }; delete n[pi]; return n })
+    await reload(); setEdit(e => { const n = { ...e }; if (n[pi] === was) delete n[pi]; return n })
   }
   const [lockIn, setLockIn] = useState('')
   return (

@@ -1,5 +1,5 @@
 import { demoPhotos } from './demo'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
@@ -10,7 +10,7 @@ import { useLayout, Splitters, Arrange } from './Layout'
 const Board = lazy(() => import('./Board'))
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
-type Me = { team: number } | null // 0 = admin, -1 = właściciel
+type Me = { team: number } | null // 0 = admin
 
 const photoUrl = (path: string) => demoPhotos.get(path) || sb.storage.from('photos').getPublicUrl(path).data.publicUrl
 // zmniejsza zdjęcie do max 1600 px, JPEG (szybciej i mniej miejsca)
@@ -91,20 +91,28 @@ export default function App() {
         const r = await sb.auth.signInAnonymously()
         if (r.error) { setErr('Nie mogę się połączyć: ' + r.error.message); setReady(true); return }
       }
-      const h = new URLSearchParams(location.hash.slice(1))
+      const h = new URLSearchParams(location.hash.slice(1)); let bad = ''
+      // bez zasięgu ponawiamy, żeby nie zgubić linku
+      const enter = async (pass: string) => {
+        for (;;) {
+          const { data, error } = await sb.rpc('login', { p_pass: pass })
+          if (!error || error.code) { bad = error?.message || ''; return data }
+          setErr('Brak połączenia, ponawiam…'); await new Promise(r => setTimeout(r, 3000))
+        }
+      }
       const tk = h.get('t')
       if (tk) {
         history.replaceState(null, '', location.pathname)
-        const { data: r } = await sb.rpc('login', { p_pass: tk })
+        const r = await enter(tk)
         if (typeof r === 'number' && r > 0) { setKey(tk.toUpperCase()); setMe({ team: r }); setReady(true); return }
-        setErr('Ten link już nie działa — poproś admina o nowy.')
+        bad ||= 'Ten link już nie działa. Poproś admina o nowy.'
       }
       const link = h.get('admin')
       if (link) {
         history.replaceState(null, '', location.pathname)
-        const { data: r } = await sb.rpc('login', { p_pass: link })
+        const r = await enter(link)
         if (r === 0) { setMe({ team: 0 }); setReady(true); return }
-        setErr('Ten link admina już nie działa.')
+        bad ||= 'Ten link admina już nie działa.'
       }
       // bez odpowiedzi serwera nie pokazujemy ekranu hasła — ponawiamy
       for (let i = 0; ; i++) {
@@ -117,7 +125,7 @@ export default function App() {
         setErr('Brak połączenia, ponawiam…')
         await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** i, 8000)))
       }
-      setErr('')
+      setErr(bad)
       setReady(true)
     })()
   }, [])
@@ -129,7 +137,6 @@ function Main({ ready, me, setMe, err }: { ready: boolean; me: Me; setMe: (m: Me
   if (!ready) return <div className="center muted">{err || 'Łączenie…'}</div>
   const adminPage = /\/admin\/?$/.test(location.pathname)
   if (!me) return <><InAppBar /><Login onIn={t => setMe({ team: t })} err={err} admin={adminPage} /></>
-  if (me.team === -1) return <Owner onOut={async () => { await sb.rpc('logout'); setMe(null) }} />
   return <Chat me={me.team} onOut={async () => { setKey(''); await sb.rpc('logout'); setMe(null) }} onKicked={() => setMe(null)} />
 }
 
@@ -230,7 +237,7 @@ function Chat({ me: team, onOut, onKicked }: { me: number; onOut: () => void; on
   return <ChatInner me={id} team={team} nv={nv} reloadNames={loadNames} onOut={onOut} onKicked={onKicked} />
 }
 
-function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; team: number; nv: number; reloadNames: () => void; onOut: () => void; onKicked: () => void }) {
+function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number; team: number; nv: number; reloadNames: () => void; onOut: () => void; onKicked: () => void }) {
   const admin = me === 0
   const [roomId, setRoomId] = useState('')
   const [live, setLive] = useState(true)
@@ -294,12 +301,13 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     loadReacs()
   }
   const loadReacs = async () => {
-    const { data } = await sb.from('reactions').select('*'); setReacs((data || []) as Reac[])
+    // serwer oddaje najwyżej 1000 wierszy: bierzemy te z najnowszych wiadomości
+    const { data } = await sb.from('reactions').select('*').order('message_id', { ascending: false }).limit(1000); if (data) setReacs(data as Reac[])
   }
 
   useEffect(() => {
     loadAll()
-    let t: number | undefined
+    let t: number | undefined, wiped: number | undefined
     let ch: RealtimeChannel | null = null
     let retry: number | undefined
     let alive = true
@@ -311,7 +319,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       c
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, p => add([p.new as Msg]))
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => loadAll(true))
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, () => { clearTimeout(wiped); wiped = window.setTimeout(() => loadAll(true), 300) })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, () => { clearTimeout(t); t = window.setTimeout(loadReacs, 150) })
       c.subscribe(st => {
           if (!alive || ch !== c) return
@@ -414,9 +422,10 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       : [...r, { message_id: id, team: me, emoji }])
     const { error } = await sb.rpc('react', { p_msg: id, p_emoji: emoji }); if (error) loadReacs()
   }
+  const reacBy = useMemo(() => { const m = new Map<number, Reac[]>(); reacs.forEach(r => { const l = m.get(r.message_id); l ? l.push(r) : m.set(r.message_id, [r]) }); return m }, [reacs])
   const reacFor = (id: number) => {
     const g = new Map<string, number[]>()
-    reacs.filter(r => r.message_id === id).forEach(r => g.set(r.emoji, [...(g.get(r.emoji) || []), r.team]))
+    reacBy.get(id)?.forEach(r => g.set(r.emoji, [...(g.get(r.emoji) || []), r.team]))
     return [...g.entries()]
   }
   const byId = new Map(msgs.map(m => [m.id, m]))
@@ -571,6 +580,35 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     reloadNames()
   }
 
+  // lista rysuje się tylko, gdy coś się w niej zmieni, a nie przy każdej literze
+  const rows = useMemo(() => msgs.map((m, i) => {
+      const mine = m.team === me; const prev = msgs[i - 1]; const next = msgs[i + 1]
+      const brk = (a?: Msg, b?: Msg) => !a || !b || a.team !== b.team || !!a.ann || !!a.sys || !!b.ann || !!b.sys || Date.parse(b.created_at) - Date.parse(a.created_at) > 5 * 60e3
+      const first = brk(prev, m), last = brk(m, next)
+      const showName = !mine && first
+      const rs = reacFor(m.id)
+      const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
+        <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); setWhoMsg(m.id) }}><E e={e} />{ts.length > 1 && <small>{ts.length}</small>}</button>
+      ))}</div>
+      const picker = pick === m.id && actions(m)
+      const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
+      if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('picks')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
+      if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
+      return (
+        <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>
+          {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
+          <div className="mline">
+            {!mine && <span className="avslot">{last && <Av t={m.team} />}</span>}
+            {swipe?.id === m.id && <span className="swipehint" style={{ opacity: swipe.dx / 60 }}>↩︎</span>}
+            <div className={'bubble' + (m.deleted ? ' del' : '')} style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} {...press(m)}>
+              {m.deleted ? <i>wiadomość usunięta</i> : <>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /></>}
+              <time>{marks}{m.edited_at && !m.deleted ? 'edytowano · ' : ''}{hhmm(m.created_at)}</time></div>
+          </div>
+          {picker}{reactBar}
+        </div>
+      )
+    }), [msgs, reacBy, pick, myPins, flash, swipe, nv, QUICK])
+
   return (
     <div className={'app' + (dash ? ' dash side-' + side + layout.cls : '')} style={dash ? layout.style : undefined}>
       <InAppBar />
@@ -598,33 +636,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {older && msgs.length >= 200 && <button className="ghost older" onClick={loadOlder}>↑ Wcześniejsze wiadomości</button>}
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
-        {msgs.map((m, i) => {
-          const mine = m.team === me; const prev = msgs[i - 1]; const next = msgs[i + 1]
-          const brk = (a?: Msg, b?: Msg) => !a || !b || a.team !== b.team || !!a.ann || !!a.sys || !!b.ann || !!b.sys || Date.parse(b.created_at) - Date.parse(a.created_at) > 5 * 60e3
-          const first = brk(prev, m), last = brk(m, next)
-          const showName = !mine && first
-          const rs = reacFor(m.id)
-          const reactBar = rs.length > 0 && <div className="reacs">{rs.map(([e, ts]) => (
-            <button key={e} className={ts.includes(me) ? 'on' : ''} title={ts.map(who).join(', ')} onClick={ev => { ev.stopPropagation(); setWhoMsg(m.id) }}><E e={e} />{ts.length > 1 && <small>{ts.length}</small>}</button>
-          ))}</div>
-          const picker = pick === m.id && actions(m)
-          const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
-          if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('picks')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
-          if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
-          return (
-            <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>
-              {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
-              <div className="mline">
-                {!mine && <span className="avslot">{last && <Av t={m.team} />}</span>}
-                {swipe?.id === m.id && <span className="swipehint" style={{ opacity: swipe.dx / 60 }}>↩︎</span>}
-                <div className={'bubble' + (m.deleted ? ' del' : '')} style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} {...press(m)}>
-                  {m.deleted ? <i>wiadomość usunięta</i> : <>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /></>}
-                  <time>{marks}{m.edited_at && !m.deleted ? 'edytowano · ' : ''}{hhmm(m.created_at)}</time></div>
-              </div>
-              {picker}{reactBar}
-            </div>
-          )
-        })}
+        {rows}
         {out.map(o => (
           <div key={o.key} className="row mine pending">
             <div className="bubble">{quote(o.reply)}{o.preview && <img className="photo" src={o.preview} alt="" />}<Txt t={o.body} /><time>{o.failed ? '!' : '…'}</time></div>
@@ -786,7 +798,7 @@ function Admin({ onClose }: { onClose: () => void }) {
 
       <section>
         <h3>Koniec gry</h3>
-        <p className="muted">Kasuje wszystkie wiadomości, zdjęcia i reakcje, daje nowe hasła i wylogowuje wszystkich.</p>
+        <p className="muted">Kasuje wiadomości, zdjęcia, reakcje, drafty, składy i treść arkuszy, daje nowe hasła i wylogowuje wszystkich.</p>
         <button className="danger" onClick={async () => {
           if (!await ui.confirm('Na pewno wyczyścić wszystko? Tego nie da się cofnąć.')) return
           const { data } = await sb.from('messages').select('image').not('image', 'is', null)
@@ -796,29 +808,5 @@ function Admin({ onClose }: { onClose: () => void }) {
         }}>Wyczyść wszystko</button>
       </section>
     </Sheet>
-  )
-}
-
-function Owner({ onOut }: { onOut: () => void }) {
-  const [link, setLink] = useState('')
-  const newLink = async () => {
-    if (!await ui.confirm('Nowy link admina? Poprzedni przestanie działać.')) return
-    const { data, error } = await sb.rpc('owner_new_link'); if (error) return ui.alert(error.message)
-    const url = location.origin + location.pathname + '#admin=' + data
-    setLink(url); try { await navigator.clipboard.writeText(url) } catch {}
-  }
-  const drop = async () => {
-    if (!await ui.confirm('Wyłączyć link admina? Osoba z linkiem straci dostęp.')) return
-    const { error } = await sb.rpc('owner_drop_link'); if (error) ui.alert(error.message); else setLink('')
-  }
-  return (
-    <div className="login">
-      <h1>Link admina</h1>
-      <p className="muted">Kto otworzy ten link, prowadzi grę: zespoły, hasła, pokoje, ogłoszenia. Ty nie widzisz czatu ani haseł. Nowy link unieważnia poprzedni.</p>
-      <button onClick={newLink}>Wygeneruj link admina</button>
-      {link && <><input readOnly value={link} onFocus={e => e.target.select()} style={{ fontSize: 14, letterSpacing: 0, textTransform: 'none', textAlign: 'left' }} /><p className="muted">Skopiowano. Wyślij go adminowi gry.</p></>}
-      <button className="ghost danger" onClick={drop}>Wyłącz link</button>
-      <button className="ghost" onClick={onOut}>Wyloguj</button>
-    </div>
   )
 }

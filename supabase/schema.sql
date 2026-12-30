@@ -304,13 +304,15 @@ begin
   end if;
 end $$;
 
--- koniec gry: znikają wiadomości i reakcje, nowe hasła, wszyscy wylogowani
+-- koniec gry: znikają wiadomości, reakcje, drafty, składy i treść arkuszy, nowe hasła, wszyscy wylogowani
 create or replace function public.admin_wipe() returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.need_admin();
   delete from messages where id > 0;
   delete from rooms where members is not null;
+  delete from drafts where id > 0; -- razem z pickami, zegarami, listami życzeń i składami
+  delete from sheet_cells where r >= 0;
   perform public.admin_new_passwords();
 end $$;
 
