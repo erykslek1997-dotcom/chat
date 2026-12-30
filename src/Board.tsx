@@ -35,6 +35,7 @@ export default function Board() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [open, setOpen] = useState<Set<number>>(new Set())
+  const [stat, setStat] = useState(0) // wybrana statystyka: dodatkowa kolumna na liście
   const [sort, setSort] = useState<{ i: number; d: 1 | -1 }>({ i: CAP, d: -1 })
 
   useEffect(() => {
@@ -73,7 +74,7 @@ export default function Board() {
     <button className={sort.i === i ? 'on' : ''} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
       {t}<span className="arrow">{sort.i === i && sort.d > 0 ? '▴' : '▾'}</span></button>)
   const toggle = (k: number) => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })
-  const clear = () => { setQ(''); setPos(''); setRook(false); setFrom(''); setTo('') }
+  const clear = () => { setQ(''); setPos(''); setRook(false); setFrom(''); setTo(''); setStat(0); setSort({ i: CAP, d: -1 }) }
 
   return (
     <div className="plist">
@@ -83,6 +84,9 @@ export default function Board() {
             <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj gracza…" aria-label="Szukaj" autoComplete="off" />
           </label>
+          <select className={'pstat' + (stat ? ' on' : '')} value={stat} aria-label="Sortuj po statystyce" onChange={e => { const i = +e.target.value; setStat(i); setSort({ i: i || CAP, d: -1 }) }}>
+            <option value={0}>Statystyka</option>{STATS.map(([i, t]) => <option key={i} value={i}>{t}</option>)}
+          </select>
           <div className="pcap"><span className="flabel">CAP</span>
             <input value={from} onChange={e => setFrom(e.target.value)} inputMode="decimal" placeholder="od" aria-label="CAP od" /><span>–</span>
             <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" /></div>
@@ -93,8 +97,8 @@ export default function Board() {
           <button className="pclear" onClick={clear}>Wyczyść filtry</button>
           <span className="pcount">{rows.length} graczy</span></div>
       </div>
-      <div className="pshell">
-        <div className="phead">{head(0, 'Zawodnik')}{head(1, 'Poz')}{head(CAP, 'CAP')}</div>
+      <div className={'pshell' + (stat ? ' st' : '')}>
+        <div className="phead">{head(0, 'Zawodnik')}{head(1, 'Poz')}{stat > 0 && head(stat, STATS.find(x => x[0] === stat)![1])}{head(CAP, 'CAP')}</div>
         {rows.length === 0 && <p className="pempty">Nikt nie pasuje do tych filtrów.</p>}
         {rows.map(k => {
           const p = PLAYERS[k], on = open.has(k)
@@ -102,10 +106,10 @@ export default function Board() {
             <div key={k} className={'pitem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
               <button className="prow" aria-expanded={on} onClick={() => toggle(k)}>
                 <span className="chev">▸</span><span className="pname"><span>{p[0]}</span>{ROOKIES.has(p[0]) && <small className="tag">rookie</small>}</span>
-                <span className="pp">{p[1]}</span><span className="pc">{fmt(p[CAP])}</span>
+                <span className="pp">{p[1]}</span>{stat > 0 && <span className="ps">{fmt(p[stat])}</span>}<span className="pc">{fmt(p[CAP])}</span>
               </button>
               {on && <div className="pmore">
-                <div className="pinfo">{p[2]} · mecze: {p[15]}</div>
+                <div className="pinfo"><span>{p[2]}</span><span>mecze: {p[15]}</span></div>
                 <div className="pstats">{STATS.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i])}</span>)}</div>
               </div>}
             </div>)
