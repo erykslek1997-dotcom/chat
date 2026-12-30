@@ -13,11 +13,10 @@ const COLORS: Record<string, string> = {
 const LIGHT = new Set(['GSW', 'IND', 'SAS', 'NYK'])
 const POS = ['', 'PG', 'SG', 'SF', 'PF', 'C']
 const CAP = 3
-const GROUPS: [string, [number, string][]][] = [
-  ['PODSTAWOWE', [[4, 'PKT'], [5, 'ZB'], [6, 'AS']]],
-  ['OBRONA', [[7, 'PRZ'], [8, 'BLK']]],
-  ['RZUTY', [[10, 'FG%'], [11, '3P%'], [12, 'FT%'], [13, 'TS%']]],
-  ['GRA', [[14, 'MIN'], [15, 'M'], [9, 'STR']]],
+// [kolumna, nagłówek, czy przed nią linia]
+const COLS: [number, string, boolean?][] = [
+  [4, 'PKT', true], [5, 'ZB'], [6, 'AS'], [7, 'PRZ', true], [8, 'BLK'],
+  [10, 'FG%', true], [11, '3P%'], [12, 'FT%'], [13, 'TS%'], [14, 'MIN', true], [15, 'M'], [9, 'STR'],
 ]
 const fmt = (v: P[number], i: number) => v == null ? '–' : i === 15 ? String(v) : (v as number).toFixed(1).replace('.', ',')
 
@@ -40,14 +39,8 @@ export default function Board() {
   const [out, setOut] = useState<Set<number>>(new Set())
   const [q, setQ] = useState('')
   const [pos, setPos] = useState('')
-  const [grp, setGrp] = useState(0)
   const [sort, setSort] = useState<{ i: number; d: 1 | -1 }>({ i: CAP, d: -1 })
-  const [wide, setWide] = useState(() => matchMedia('(min-width:900px)').matches)
 
-  useEffect(() => {
-    const m = matchMedia('(min-width:900px)'), f = () => setWide(m.matches)
-    m.addEventListener('change', f); return () => m.removeEventListener('change', f)
-  }, [])
   useEffect(() => {
     const load = async () => {
       const { data: ds, error } = await sb.from('drafts').select('id').order('id', { ascending: false }).limit(1)
@@ -78,22 +71,19 @@ export default function Board() {
         return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * d || (PLAYERS[b][4] as number) - (PLAYERS[a][4] as number)
       })
   }, [q, pos, sort])
-  const cols = wide ? GROUPS.flatMap(g => g[1].map(([i, t], k) => ({ i, t, first: k === 0 }))) : GROUPS[grp][1].map(([i, t]) => ({ i, t, first: false }))
-  const head = (i: number, t: string, col: number, cls = '') => (
-    <button key={i} style={{ gridColumn: col }} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i ? -1 : 1 })}>
+  const head = (i: number, t: string, cls = '') => (
+    <button key={i} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i ? -1 : 1 })}>
       {t}</button>)
 
   return (
-    <div className={'plist n' + cols.length}>
+    <div className="plist">
       <div className="pbar">
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj" aria-label="Szukaj" />
         <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'WSZYSCY'}</button>)}</div>
-        {!wide && <div className="pgrp">{GROUPS.map((g, i) => <button key={g[0]} className={i === grp ? 'on' : ''} onClick={() => setGrp(i)}>{g[0]}</button>)}</div>}
       </div>
-      <div className="pscroll">
+      <div className="pscroll"><div className="ptable">
         <div className="phead">
-          {wide && GROUPS.map((g, i) => <span key={g[0]} className="gl g1" style={{ gridColumn: `${[4, 7, 9, 13][i]} / span ${g[1].length}` }}>{g[0]}</span>)}
-          {head(0, 'ZAWODNIK', 2, 'l')}{head(CAP, 'CAP', 3, 'cap')}{cols.map((c, k) => head(c.i, c.t, k + 4, c.first ? 'g1' : ''))}
+          <span className="tm" />{head(0, 'ZAWODNIK', 'l')}{head(CAP, 'CAP', 'cap')}{COLS.map(([i, t, line]) => head(i, t, line ? 'g1' : ''))}
         </div>
         {rows.map(k => {
           const p = PLAYERS[k], clubs = p[2].split('/'), club = clubs[clubs.length - 1], sp = p[0].indexOf(' ')
@@ -103,10 +93,11 @@ export default function Board() {
               <span className="tm">{club}</span>
               <span className="pn"><small>{[first, p[1], clubs.length > 1 && clubs.join(' / ')].filter(Boolean).join(' · ')}</small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
               <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
-              {cols.map(c => <span key={c.i} className={'num' + (c.first ? ' g1' : '')}><i>{fmt(p[c.i], c.i)}</i></span>)}
+              {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
             </div>)
         })}
-      </div>
+        {COLS.map(([i], k) => <i key={i} className="snap" style={{ '--k': k } as CSSProperties} />)}
+      </div></div>
     </div>
   )
 }
