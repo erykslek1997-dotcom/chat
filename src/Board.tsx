@@ -1,6 +1,6 @@
-import '@fontsource/barlow-condensed/500.css'
-import '@fontsource/barlow-condensed/600.css'
-import '@fontsource/barlow-condensed/700.css'
+import '@fontsource/ibm-plex-sans-condensed/500.css'
+import '@fontsource/ibm-plex-sans-condensed/600.css'
+import '@fontsource/ibm-plex-sans-condensed/700.css'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { sb } from './supabase'
 import { PLAYERS, type P } from './players'
@@ -19,7 +19,7 @@ const GROUPS: [string, [number, string][]][] = [
   ['RZUTY', [[10, 'FG%'], [11, '3P%'], [12, 'FT%'], [13, 'TS%']]],
   ['GRA', [[14, 'MIN'], [15, 'M'], [9, 'STR']]],
 ]
-const fmt = (v: P[number], i: number) => v == null ? '–' : i > 9 ? String(v) : (v as number).toFixed(1).replace('.', ',')
+const fmt = (v: P[number], i: number) => v == null ? '–' : i === 15 ? String(v) : (v as number).toFixed(1).replace('.', ',')
 
 // nazwiska bez wielkości liter, znaków i roczników: "Kawhi Leonard 15-17" → "kawhi leonard"
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ł/g, 'l').replace(/[^a-z]+/g, ' ').trim()
