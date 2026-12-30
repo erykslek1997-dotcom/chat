@@ -136,7 +136,7 @@ export default function Draft({ me }: { me: number }) {
     } : undefined
     return <>
       <td className="lp">{k}</td>
-      <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} onClick={click}>
+      <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} title={p && !p.skipped ? hhmm(p.at) + (p.from_list ? ' · z listy' : '') : undefined} onClick={click}>
         {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur && myTurn && !admin ? <form onSubmit={pick} className="inpick">
           <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
           : isCur ? '⏳' : ''}</td>
@@ -163,7 +163,7 @@ export default function Draft({ me }: { me: number }) {
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
         <div className="board" ref={boardRef}><table>
-          <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th data-round={r + 1} title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
+          <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th data-round={r + 1} title={'Runda ' + (r + 1)}>Lp</th><th>Runda {r + 1}</th><th>godz.</th></Cell>)}</tr></thead>
           <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
             <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && d.status === 'live' ? ' curRow' : '')}>
               <th className="pos">#{t}{d.clock > 0 && <small>{fmt(t === cur && left !== null ? left : bank(t))}</small>}</th>

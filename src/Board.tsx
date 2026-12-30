@@ -82,7 +82,7 @@ export default function Board() {
         <div className="frow">
           <label className="psearch">
             <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj gracza…" aria-label="Szukaj" autoComplete="off" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj…" aria-label="Szukaj" autoComplete="off" />
           </label>
           <select className={'pstat' + (stat ? ' on' : '')} value={stat} aria-label="Sortuj po statystyce" onChange={e => { const i = +e.target.value; setStat(i); setSort({ i: i || CAP, d: -1 }) }}>
             <option value={0}>Statystyka</option>{STATS.map(([i, t]) => <option key={i} value={i}>{t}</option>)}
