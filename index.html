@@ -1,3 +1,6 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f1115"><title>Czat</title></head>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#121315"><title>Czat</title>
+<link rel="apple-touch-icon" href="/icons/180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Czat"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>/* iPhone bez manifestu zapisuje w ikonie bieżący adres (z hasłem), dzięki czemu apka loguje się sama */
+if(!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var l=document.createElement('link');l.rel='manifest';l.href='/chat/manifest.webmanifest';document.head.appendChild(l)}</script></head>
 <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>

@@ -1,4 +1,4 @@
-import { demoPhotos } from './demo'
+import { demoPhotos, DEMO } from './demo'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
@@ -8,6 +8,7 @@ import Rosters from './Rosters'
 import Draft from './Draft'
 import { useLayout, Splitters, Arrange } from './Layout'
 import { useLook, Look } from './Look'
+import { install, isApp, InstallBar, InstallHelp } from './Install'
 const Board = lazy(() => import('./Board'))
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
@@ -57,7 +58,7 @@ const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|MicroMessenger|Line\//i.test(nav
 function InAppBar() {
   const [hide, setHide] = useState(false)
   if (!inApp || hide) return null
-  return <div className="inapp"><span>Otwierasz czat w przeglądarce Messengera — tu może Cię wylogowywać. Wybierz <b>⋯ → Otwórz w Safari/Chrome</b>.</span><button className="ghost" onClick={() => setHide(true)}>✕</button></div>
+  return <div className="inapp"><span>Otwierasz czat w przeglądarce Messengera — tu może Cię wylogowywać. Wybierz <b>⋯ → Otwórz w Safari/Chrome</b>, zaloguje Cię od razu.</span><button className="ghost" onClick={() => setHide(true)}>✕</button></div>
 }
 // nazwy w czacie: alias → losowa nazwa i zdjęcie (bez numeru zespołu z draftu)
 let NAMES = new Map<number, { nick: string; avatar: string | null }>()
@@ -103,9 +104,9 @@ export default function App() {
       }
       const tk = h.get('t')
       if (tk) {
-        history.replaceState(null, '', location.pathname)
+        if (!inApp) history.replaceState(null, '', location.pathname) // w Messengerze link zostaje, żeby „Otwórz w Safari” też logowało
         const r = await enter(tk)
-        if (typeof r === 'number' && r > 0) { setKey(tk.toUpperCase()); setMe({ team: r }); setReady(true); return }
+        if (typeof r === 'number' && r > 0) { setKey(tk.toUpperCase()); navigator.storage?.persist?.().catch(() => {}); setMe({ team: r }); setReady(true); return }
         bad ||= 'Ten link już nie działa. Poproś admina o nowy.'
       }
       const link = h.get('admin')
@@ -162,21 +163,27 @@ function Login({ onIn, err, admin }: { onIn: (t: number) => void; err: string; a
       <button onClick={() => { setKey(got.pass); onIn(got.n) }}>Wchodzę</button>
     </div>
   )
-  const go = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!p.trim() || busy) return
+  const go = async (pass: string) => {
+    pass = pass.trim(); if (!pass || busy) return
     setBusy(true); setMsg('')
-    const { data, error } = await sb.rpc('login', { p_pass: p.trim() })
+    const { data, error } = await sb.rpc('login', { p_pass: pass })
     setBusy(false)
-    if (error) return setMsg(error.message)
+    if (error) return setMsg(error.code ? error.message : 'Brak połączenia. Spróbuj jeszcze raz.')
     if (data === null || (admin && data !== 0)) return setMsg('Złe hasło.')
-    if (data !== 0) setKey(p.trim().toUpperCase())
+    if (data !== 0) setKey(pass.toUpperCase())
     onIn(data as number)
   }
+  // wklejony cały link też działa; pełne hasło (5 znaków) loguje bez klikania
+  const typed = (v: string) => { const m = /[#&]t=([a-z0-9]{5})/i.exec(v); setP(m ? m[1].toUpperCase() : v) }
+  useEffect(() => {
+    const c = p.replace(/[\s-]/g, ''); if (admin || !/^[a-z0-9]{5}$/i.test(c)) return
+    const t = setTimeout(() => go(c), 500); return () => clearTimeout(t)
+  }, [p])
   return (
-    <form className="login" onSubmit={go}>
+    <form className="login" onSubmit={e => { e.preventDefault(); go(p) }}>
       <h1>{admin ? 'Admin' : 'Czat'}</h1>
       <p className="muted">{admin ? 'Wpisz hasło admina.' : 'Wpisz hasło od admina.'}</p>
-      <input autoFocus autoCapitalize={admin ? 'off' : 'characters'} type={admin ? 'password' : 'text'} className={admin ? 'plain' : ''} autoComplete="off" value={p} onChange={e => setP(e.target.value)} placeholder="Hasło" />
+      <input autoFocus autoCapitalize={admin ? 'off' : 'characters'} type={admin ? 'password' : 'text'} className={admin ? 'plain' : ''} autoComplete="off" value={p} onChange={e => typed(e.target.value)} placeholder="Hasło" spellCheck={false} enterKeyHint="go" />
       <button disabled={busy}>{busy ? 'Sprawdzam…' : 'Wejdź'}</button>
       {msg && <p className="err">{msg}</p>}
       {draw?.open && <>
@@ -255,7 +262,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
-  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick' | 'profile' | 'look'>('')
+  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick' | 'profile' | 'look' | 'install'>('')
   const [editing, setEditing] = useState<Msg | null>(null)
   const [typing, setTyping] = useState<Record<number, number>>({})
   const chRef = useRef<RealtimeChannel | null>(null)
@@ -569,6 +576,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       setSwipe(null); setTimeout(() => { if (gest.current === g) gest.current = null }, 60)
     },
   })
+  const doInstall = () => { setSheet(''); install(getKey(), () => setSheet('install')) }
   const profFile = useRef<HTMLInputElement>(null)
   const setPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
@@ -614,6 +622,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   return (
     <div className={'app' + (dash ? ' dash side-' + side + layout.cls : '') + look.cls} style={{ ...(dash ? layout.style : {}), ...look.style }}>
       <InAppBar />
+      {!inApp && !DEMO && <InstallBar onInstall={doInstall} />}
       <header>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
         <button className="ghost" onClick={() => setSheet('pins')} aria-label="Przypięte">📌{myPins.length + pinnedAll.length > 0 && <span className="dot">{myPins.length + pinnedAll.length}</span>}</button>
@@ -667,6 +676,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
           {dash && <button className="item" onClick={() => { setSheet(''); setArrange(true) }}><span><b>Ułóż dashboard</b><small>Zamień okna miejscami</small></span></button>}
           <button className="item" onClick={() => setSheet('look')}><span><b>Wygląd</b><small>Wielkość liter i czcionka</small></span></button>
           <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
+          {!isApp && !DEMO && <button className="item" onClick={doInstall}><span><b>Zainstaluj aplikację</b><small>Ikona na ekranie, bez paska przeglądarki</small></span></button>}
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={async () => { if (await ui.confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
         </Sheet>
@@ -680,6 +690,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
             <input ref={profFile} type="file" accept="image/*" hidden onChange={setPhoto} />
             <button onClick={() => profFile.current?.click()}>📷 {NAMES.get(me)?.avatar ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}</button>
             {NAMES.get(me)?.avatar && <button className="ghost danger" onClick={async () => { const { error } = await sb.rpc('set_avatar', { p_path: null }); if (error) ui.alert(error.message); else reloadNames() }}>Usuń zdjęcie</button>}
+            {team > 0 && getKey() && <div className="mylogin"><p className="muted">Logowanie na innym urządzeniu. Hasło:</p><b className="mypass">{getKey()}</b><CopyLink pass={getKey()} /></div>}
           </div>
         </Sheet>
       )}
@@ -727,6 +738,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
             </div>) })}
         </Sheet>
       )}
+      {sheet === 'install' && <Sheet onClose={() => setSheet('')} title="Zainstaluj aplikację"><InstallHelp pass={getKey()} /></Sheet>}
       {sheet === 'look' && <Sheet onClose={() => setSheet('')} title="Wygląd" clear><Look l={look} /></Sheet>}
       {sheet === 'admin' && <Admin onClose={() => setSheet('')} />}
     </div>
