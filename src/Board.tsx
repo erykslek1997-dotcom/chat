@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { sb } from './supabase'
 import { PLAYERS, ROOKIES, type P } from './players'
 
@@ -11,15 +11,12 @@ const LIGHT = new Set(['GSW', 'IND', 'SAS', 'NYK'])
 const POS = ['', 'PG', 'SG', 'SF', 'PF', 'C']
 const CAP = 3
 const GAMES = 35 // tylu meczów w sezonie wymagają zasady draftu
-const WIDE = 900
-// [kolumna, nagłówek, czy przed nią linia]
-const COLS: [number, string, boolean?][] = [
-  [4, 'PKT', true], [5, 'ZB'], [6, 'AS'], [7, 'PRZ', true], [8, 'BLK'],
-  [10, 'FG%', true], [11, '3P%'], [12, 'FT%'], [13, 'TS%'], [14, 'MIN', true], [15, 'M'], [9, 'STR'], [17, 'BPM'],
+// statystyki po rozwinięciu gracza
+const STATS: [number, string][] = [
+  [4, 'PKT'], [5, 'ZB'], [6, 'AS'], [7, 'PRZ'], [8, 'BLK'], [9, 'STR'],
+  [10, 'FG%'], [11, '3P%'], [12, 'FT%'], [13, 'TS%'], [14, 'MIN'], [17, 'BPM'],
 ]
-// po kliknięciu: dwa rzędy po sześć, mecze stoją przy klubie
-const MORE = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17].map(i => COLS.find(c => c[0] === i)!)
-const fmt = (v: P[number], i: number) => v == null ? '–' : i === 15 ? String(v) : (v as number).toFixed(1).replace('.', ',').replace('-', '−')
+const fmt = (v: P[number]) => v == null ? '–' : (v as number).toFixed(1).replace('.', ',').replace('-', '−')
 
 // nazwiska bez wielkości liter, znaków i roczników: "Kawhi Leonard 15-17" → "kawhi leonard"
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ł/g, 'l').replace(/[^a-z]+/g, ' ').trim()
@@ -55,17 +52,7 @@ export default function Board() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [open, setOpen] = useState<Set<number>>(new Set())
-  const box = useRef<HTMLDivElement>(null)
-  const [wide, setWide] = useState(false)
   const [sort, setSort] = useState<{ i: number; d: 1 | -1 }>({ i: CAP, d: -1 })
-
-  // wąsko: nazwisko, pozycja i CAP, reszta po kliknięciu; szeroko: pełna tabela
-  useLayoutEffect(() => {
-    const el = box.current!, see = () => { if (el.clientWidth) setWide(el.clientWidth >= WIDE) }
-    see()
-    const o = new ResizeObserver(see); o.observe(el)
-    return () => o.disconnect()
-  }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -99,53 +86,48 @@ export default function Board() {
         return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * d || (PLAYERS[b][4] as number) - (PLAYERS[a][4] as number)
       })
   }, [q, pos, rook, sort, from, to])
-  const head = (i: number, t: string, cls = '') => (
-    <button key={i} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
-      {t}</button>)
+  const head = (i: number, t: string) => (
+    <button className={sort.i === i ? 'on' : ''} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
+      {t}<span className="arrow">{sort.i === i && sort.d > 0 ? '▴' : '▾'}</span></button>)
+  const toggle = (k: number) => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })
+  const clear = () => { setQ(''); setPos(''); setRook(false); setFrom(''); setTo('') }
 
   return (
-    <div className="plist" ref={box}>
-      <div className="pbar">
-        <div className="pq">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj" aria-label="Szukaj" />
-          <label className="pcap">CAP
-            <input value={from} onChange={e => setFrom(e.target.value)} inputMode="decimal" placeholder="od" aria-label="CAP od" />–
-            <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" />
+    <div className="plist">
+      <div className="pfilters">
+        <div className="frow">
+          <label className="psearch">
+            <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj gracza…" aria-label="Szukaj" autoComplete="off" />
           </label>
+          <div className="pcap"><span className="flabel">CAP</span>
+            <input value={from} onChange={e => setFrom(e.target.value)} inputMode="decimal" placeholder="od" aria-label="CAP od" /><span>–</span>
+            <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" /></div>
+          <label className="prook"><input type="checkbox" checked={rook} onChange={e => setRook(e.target.checked)} /> Tylko rookie</label>
         </div>
-        <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'WSZYSCY'}</button>)}<button className={'r' + (rook ? ' on' : '')} onClick={() => setRook(v => !v)}>ROOKIE</button></div>
+        <div className="frow"><span className="flabel">Pozycja</span>
+          <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'Wszyscy'}</button>)}</div>
+          <button className="pclear" onClick={clear}>Wyczyść filtry</button>
+          <span className="pcount">{rows.length} graczy</span></div>
       </div>
-      {!wide ? <div className="pscroll">
-        <div className="lhead">{head(0, 'ZAWODNIK', 'l')}{head(1, 'POZ')}{head(CAP, 'CAP')}</div>
+      <div className="pshell">
+        <div className="phead">{head(0, 'Zawodnik')}{head(1, 'Poz')}{head(CAP, 'CAP')}</div>
+        {rows.length === 0 && <p className="pempty">Nikt nie pasuje do tych filtrów.</p>}
         {rows.map(k => {
           const p = PLAYERS[k], clubs = p[2].split('/'), club = clubs[clubs.length - 1], on = open.has(k)
           return (
-            <div key={k} className={'litem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
-              <button className="lrow" aria-expanded={on} onClick={() => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })}>
-                <span className="ln">{p[0]}{ROOKIES.has(p[0]) && <small>R</small>}</span><span className="lp">{p[1]}</span><span className="lc">{fmt(p[CAP], CAP)}</span>
+            <div key={k} className={'pitem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
+              <button className="prow" aria-expanded={on} onClick={() => toggle(k)}>
+                <span className="chev">▸</span><span className="pname"><span>{p[0]}</span>{ROOKIES.has(p[0]) && <small className="tag">rookie</small>}</span>
+                <span className="pp">{p[1]}</span><span className="pc">{fmt(p[CAP])}</span>
               </button>
-              {on && <div className="lmore">
-                <div className="lface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')} · mecze: {p[15]}</span></div>
-                <div className="lstats">{MORE.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i], i)}</span>)}</div>
+              {on && <div className="pmore">
+                <div className="pface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')}<br />mecze: {p[15]}</span></div>
+                <div className="pstats">{STATS.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i])}</span>)}</div>
               </div>}
             </div>)
         })}
-      </div> : <div className="pscroll"><div className="ptable">
-        <div className="phead">
-          <span className="tm" />{head(0, 'ZAWODNIK', 'l')}{head(CAP, 'CAP', 'cap')}{COLS.map(([i, t, line]) => head(i, t, line ? 'g1' : ''))}
-        </div>
-        {rows.map(k => {
-          const p = PLAYERS[k], clubs = p[2].split('/'), club = clubs[clubs.length - 1], sp = p[0].indexOf(' ')
-          const first = sp < 0 ? '' : p[0].slice(0, sp), last = p[0].slice(sp + 1)
-          return (
-            <div key={k} className={'prow' + (out.has(k) ? ' out' : '')} style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}>
-              <Face id={p[16] as number} clubs={clubs} />
-              <span className="pn"><small><span className="fn">{first}</span><span className="meta">{p[1]} · {clubs.join('/')}{ROOKIES.has(p[0]) && <em> · R</em>}</span></small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
-              <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
-              {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
-            </div>)
-        })}
-      </div></div>}
+      </div>
     </div>
   )
 }
