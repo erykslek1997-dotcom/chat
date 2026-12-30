@@ -37,14 +37,11 @@ if (DEMO) {
   const shuffle = <X,>(a: X[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
   let wish: string[] = []
   let check = (_: string) => ''
-  const ready = Promise.all([import('./players'), import('./Board')]).then(([{ PLAYERS, ROOKIES }, { findPlayer }]) => {
-    // te same zasady co draft_no w bazie
+  const ready = Promise.all([import('./players'), import('./Board')]).then(([{ PLAYERS }, { findPlayer }]) => {
+    // to samo co draft_no w bazie
     check = t => {
       const name = PLAYERS[findPlayer(t)]?.[0]; if (!name || !pool.some(p => p.name === name)) throw new Error('Nie ma takiego gracza na BOARD. Wpisz imię i nazwisko.')
       if (picks.some(p => p.player === name)) throw new Error('Ten zawodnik jest już wybrany.')
-      const mine = picks.filter(p => p.team === ME && ROOKIES.has(p.player))
-      if (ROOKIES.has(name) && mine.some(p => p.no <= TEAMS)) throw new Error('Masz rookie z 1. rundy, więc drugiego nie możesz wziąć.')
-      if (ROOKIES.has(name) && mine.length > 1) throw new Error('Masz już dwóch rookie.')
       return name
     }
     pool = shuffle(PLAYERS.filter(p => (p[15] as number) >= 35).map(p => ({ name: p[0], cap: p[3] as number | null })))

@@ -500,21 +500,14 @@ language sql stable security definer set search_path = public as $$
     c as (select player from g, t where position(' ' in n) > 0 and position(' ' || n || ' ' in ' ' || x || ' ') > 0)
   select coalesce((select min(player) from a having count(*) = 1), (select min(player) from b having count(*) = 1), (select min(player) from c having count(*) = 1))
 $$;
--- dlaczego zespół nie może wziąć gracza (null = może); rookie z 1. rundy jest jedynym rookie, bez niego najwyżej dwóch
+-- dlaczego zespół nie może wziąć gracza (null = może); limitu rookie pilnują sami gracze
 create or replace function public.draft_no(p_id bigint, p_team int, p_no int, p text) returns text
 language plpgsql stable security definer set search_path = public as $$
-declare pl text := public.draft_find(p); n int; f int; tm int;
+declare pl text := public.draft_find(p);
 begin
   if not exists (select 1 from draft_pool) then return case when public.draft_taken(p_id, p) then 'Ten zawodnik jest już wybrany.' end; end if;
   if pl is null then return 'Nie ma takiego gracza na BOARD. Wpisz imię i nazwisko.'; end if;
   if public.draft_taken(p_id, pl) then return 'Ten zawodnik jest już wybrany.'; end if;
-  if not (select rookie from draft_pool where player = pl) then return null; end if;
-  select teams into tm from drafts where id = p_id;
-  select count(*), count(*) filter (where k.no <= tm) into n, f from draft_picks k join draft_pool g on g.player = k.player and g.rookie
-    where k.draft_id = p_id and k.team = p_team and k.no <> p_no;
-  if f > 0 then return 'Masz rookie z 1. rundy, więc drugiego nie możesz wziąć.'; end if;
-  if n > 1 then return 'Masz już dwóch rookie.'; end if;
-  if n > 0 and p_no <= tm then return 'Masz już rookie, więc w 1. rundzie nie możesz go wziąć.'; end if;
   return null;
 end $$;
 
