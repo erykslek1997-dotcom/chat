@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui } from './ui'
+import { useBack } from './back'
 
 type D = { id: number; name: string; teams: number; rounds: number; mode: 'abab' | 'abba'; clock: number; inc: number; status: 'setup' | 'live' | 'paused' | 'done'; cur: number; turn_at: string | null; start_at?: string | null; created_at: string }
 type Pk = { no: number; team: number; player: string | null; at: string; from_list: boolean; skipped: boolean }
@@ -35,6 +36,7 @@ export default function Draft({ me }: { me: number }) {
   const [txt, setTxt] = useState('')
   const [tab, setTab] = useState<'' | 'wish' | 'admin'>('')
   const selRef = useRef<number | null>(null); selRef.current = sel
+  useBack(tab !== '', () => setTab(''))
 
   const loadList = async () => {
     const { data } = await sb.from('drafts').select('*').order('id', { ascending: false })

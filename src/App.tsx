@@ -8,6 +8,7 @@ import Rosters from './Rosters'
 import Draft from './Draft'
 import { useLayout, Splitters, Arrange } from './Layout'
 import { useLook, Look } from './Look'
+import { useBack } from './back'
 import { install, isApp, InstallBar, InstallHelp } from './Install'
 const Board = lazy(() => import('./Board'))
 
@@ -576,7 +577,11 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       setSwipe(null); setTimeout(() => { if (gest.current === g) gest.current = null }, 60)
     },
   })
-  const doInstall = () => { setSheet(''); install(getKey(), () => setSheet('install')) }
+  const home = wide() ? 'dash' : 'chat'
+  useBack(page !== home, () => go(home))
+  useBack(arrange, () => setArrange(false)); useBack(emo, () => setEmo(false)); useBack(pick !== null, () => setPick(null))
+  useBack(sheet !== '', () => setSheet('')); useBack(whoMsg !== null, () => setWhoMsg(null)); useBack(more !== null, () => setMore(null)); useBack(view !== '', () => setView(''))
+  const doInstall = () => { setSheet(''); install(getKey, () => setSheet('install')) }
   const profFile = useRef<HTMLInputElement>(null)
   const setPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return

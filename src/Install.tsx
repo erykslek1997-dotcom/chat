@@ -10,10 +10,13 @@ export const isApp = matchMedia('(display-mode: standalone)').matches || !!(navi
 const HIDE = 'czat.apka'
 
 // klik „Zainstaluj”: okienko przeglądarki, a gdy go nie ma — instrukcja
-export async function install(key: string, help: () => void) {
+export async function install(key: () => string, help: () => void) {
   if (ask) { const a = ask; ask = null; await a.prompt(); return }
   // iPhone zapisuje w ikonie bieżący adres, a apka ma osobną pamięć: adres z hasłem loguje ją od razu
-  if (iOS && key) history.replaceState(null, '', location.pathname + '#t=' + key)
+  if (iOS && key()) {
+    const put = () => history.replaceState(history.state, '', location.pathname + (key() ? '#t=' + key() : ''))
+    put(); addEventListener('popstate', put) // zostaje po „cofnij”, znika po wylogowaniu
+  }
   help()
 }
 export function InstallHelp({ pass }: { pass: string }) {

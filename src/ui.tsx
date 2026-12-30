@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBack } from './back'
 
 // okienka w stylu czatu zamiast alert/confirm/prompt przeglądarki
 type Dlg = { kind: 'alert' | 'confirm' | 'prompt'; text: string; value?: string; done: (v: any) => void }
@@ -17,9 +18,10 @@ export function Dialogs() {
   const inRef = useRef<HTMLInputElement>(null)
   useEffect(() => { push = d => setQ(x => [...x, d]); return () => { push = d => d.done(null) } }, [])
   const d = q[0]
+  useBack(!!d, () => d && close(d.kind === 'confirm' ? false : null))
   useEffect(() => { if (d) { setV(d.value ?? ''); setTimeout(() => inRef.current?.select(), 30) } }, [d])
+  const close = (res: any) => { q[0]?.done(res); setQ(x => x.slice(1)) }
   if (!d) return null
-  const close = (res: any) => { d.done(res); setQ(x => x.slice(1)) }
   const cancel = () => close(d.kind === 'confirm' ? false : null)
   const ok = () => close(d.kind === 'confirm' ? true : d.kind === 'prompt' ? v : undefined)
   return (

@@ -575,3 +575,5 @@ header .who,header .title{background:transparent}
 .mylogin{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding-top:14px;border-top:1px solid var(--line);width:100%}.mylogin p{margin:0}.mylogin .mypass{font-size:24px}
 @media (max-height:560px){.login{padding-top:24px}}
 .dadmin select{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit}
+/* bez odświeżania strony przy ciągnięciu w dół */
+html,body{overscroll-behavior:none}
