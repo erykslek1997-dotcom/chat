@@ -1,13 +1,7 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { sb } from './supabase'
 import { PLAYERS, ROOKIES, type P } from './players'
 
-const COLORS: Record<string, string> = {
-  ATL: '#e03a3e', BOS: '#008348', BRK: '#3a3d45', CHO: '#00788c', CHI: '#ce1141', CLE: '#860038', DAL: '#0064b1', DEN: '#4d90cd', DET: '#1d42ba', GSW: '#fdb927',
-  HOU: '#ce1141', IND: '#fdbb30', LAC: '#c8102e', LAL: '#552583', MEM: '#5d76a9', MIA: '#98002e', MIL: '#00471b', MIN: '#236192', NOP: '#0c2340', NYK: '#f58426',
-  OKC: '#007ac1', ORL: '#0077c0', PHI: '#006bb6', PHO: '#e56020', POR: '#c8102e', SAC: '#5a2d81', SAS: '#a5acaf', TOR: '#ce1141', UTA: '#00471b', WAS: '#002b5c',
-}
-const LIGHT = new Set(['GSW', 'IND', 'SAS', 'NYK'])
 const POS = ['', 'PG', 'SG', 'SF', 'PF', 'C']
 const CAP = 3
 const GAMES = 35 // tylu meczów w sezonie wymagają zasady draftu
@@ -30,17 +24,6 @@ export function findPlayer(text: string): number {
   const exact = FULL.get(t) ?? ALONE.get(t); if (exact !== undefined) return exact
   const inside = NORM.flatMap((n, i) => n.includes(' ') && ` ${t} `.includes(` ${n} `) ? [i] : [])
   return inside.length === 1 ? inside[0] : -1
-}
-
-// oficjalne zdjęcie NBA: z sezonu 2015/16 (ostatni klub, potem wcześniejsze), dalej najnowsze, na końcu sam skrót klubu
-const NBA: Record<string, number> = {
-  ATL: 37, BOS: 38, NOP: 40, CHI: 41, DAL: 42, DEN: 43, GSW: 44, HOU: 45, LAC: 46, LAL: 47, MIA: 48, MIL: 49, MIN: 50, BRK: 51, NYK: 52,
-  ORL: 53, IND: 54, PHI: 55, PHO: 56, POR: 57, SAC: 58, SAS: 59, OKC: 60, TOR: 61, UTA: 62, MEM: 63, WAS: 64, DET: 65, CHO: 66, CLE: 39,
-}
-function Face({ id, clubs }: { id: number; clubs: string[] }) {
-  const [k, setK] = useState(0)
-  const path = [...clubs.slice().reverse().map(c => `16106127${NBA[c]}/2015`), 'latest'][k]
-  return <span className="tm">{path ? <img key={k} src={`https://cdn.nba.com/headshots/nba/${path}/260x190/${id}.png`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setK(k + 1)} /> : clubs[clubs.length - 1]}</span>
 }
 
 // karta BOARD: lista graczy do wyboru; wybrani w najnowszym drafcie są skreśleni
@@ -114,7 +97,7 @@ export default function Board() {
         <div className="phead">{head(0, 'Zawodnik')}{head(1, 'Poz')}{head(CAP, 'CAP')}</div>
         {rows.length === 0 && <p className="pempty">Nikt nie pasuje do tych filtrów.</p>}
         {rows.map(k => {
-          const p = PLAYERS[k], clubs = p[2].split('/'), club = clubs[clubs.length - 1], on = open.has(k)
+          const p = PLAYERS[k], on = open.has(k)
           return (
             <div key={k} className={'pitem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
               <button className="prow" aria-expanded={on} onClick={() => toggle(k)}>
@@ -122,7 +105,7 @@ export default function Board() {
                 <span className="pp">{p[1]}</span><span className="pc">{fmt(p[CAP])}</span>
               </button>
               {on && <div className="pmore">
-                <div className="pface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')}<br />mecze: {p[15]}</span></div>
+                <div className="pinfo">{p[2]} · mecze: {p[15]}</div>
                 <div className="pstats">{STATS.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i])}</span>)}</div>
               </div>}
             </div>)

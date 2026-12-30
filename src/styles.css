@@ -113,6 +113,7 @@ button.link{font-size:13px;padding:4px 8px}
 .board th.pos{position:sticky;left:0;background:#1a2130;z-index:2;text-align:left;min-width:54px}
 .board th.pos small{display:block;font-weight:400;color:#8a93a6;font-variant-numeric:tabular-nums}
 .board td.pl{min-width:110px}
+.board td.lp{color:#6b7488;text-align:right}
 .board td.at{color:#8a93a6;font-variant-numeric:tabular-nums}
 .board td.cur{background:#1d3266;color:#fff;font-weight:600}
 .board td.skip{color:#ef5b5b;font-style:italic}
@@ -194,7 +195,7 @@ main{scroll-behavior:smooth;overscroll-behavior:contain}
 .board thead th{background:#000;color:#e8eaed;font-weight:700;text-align:left}
 .board th.pos{background:#262626;color:#e8eaed}
 .board th.pos small{color:#9aa0a6}
-.board td.at{color:#9aa0a6}
+.board td.lp,.board td.at{color:#9aa0a6}
 .board td.cur{background:#0d2240;outline:2px solid #8ab4f8;outline-offset:-2px;color:#e8eaed}
 .board td.skip{color:#f28b82}
 .board tr.curRow th.pos{background:#2a3e5c}
@@ -271,7 +272,7 @@ input{background:var(--panel);border-color:var(--line);border-radius:10px}
 .board thead th{background:#18191c!important;color:var(--muted)!important;font-weight:500!important;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .board th.pos{background:#18191c!important;color:var(--text)!important}
 .board th.pos small{color:var(--muted)!important}
-.board td.at{color:#6a6c72!important;font-size:11px}
+.board td.lp,.board td.at{color:#6a6c72!important;font-size:11px}
 .board tbody tr:nth-child(even) td{background:#16171a}
 .board td.cur{background:#1c2540!important;box-shadow:inset 0 0 0 2px var(--me)}
 .board tr.meRow th.pos{box-shadow:inset 3px 0 0 var(--me);color:var(--text)!important}
@@ -338,9 +339,9 @@ header .who,header .title{background:transparent}
   .board thead th{height:30px;font-size:12px!important;font-weight:600!important;letter-spacing:.03em}
   .board th.pos{font-weight:700;min-width:112px;border-right-color:#33363f!important}
   .board tbody th.pos small{display:inline;float:right;margin-left:10px;font-size:12px;line-height:20px;font-weight:500}
-.board td.at{font-size:12px!important}
+.board td.lp,.board td.at{font-size:12px!important}
   .board thead th:nth-child(3n+2){text-align:right;padding-right:6px!important}
-  .board td.pl,.board td.at{border-right:0!important}.board td.at{border-right:1px solid #33363f!important}
+  .board td.lp{text-align:right;padding-right:6px!important}.board td.lp,.board td.pl,.board td.at{border-right:0!important}.board td.at{border-right:1px solid #33363f!important}
   .board thead th:not(.pos){border-right:0!important}.board thead th:nth-child(3n+1):not(.pos){border-right:1px solid #33363f!important}
   .draft>.wish,.draft>.dadmin{order:2;border:0;border-radius:0;background:var(--bg);padding:14px;overflow:auto;flex:1 0 340px;min-height:0}
   .wish>*,.dadmin>*{flex-shrink:0}.wish textarea{flex:1 1 140px;min-height:120px;resize:none}
@@ -416,9 +417,9 @@ header .who,header .title{background:transparent}
 .pname{font-size:.97em;font-weight:500;overflow-wrap:anywhere;padding-left:.2em}.chev{justify-self:end;width:1em;margin-right:.1em;line-height:1;text-align:center;color:var(--faint);transition:transform .15s}.open .chev{transform:rotate(90deg);color:var(--acc)}
 .tag{display:inline-block;margin-left:.8em;padding:.1em .6em;font:600 .72em var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mut);border:1px solid var(--rule2);border-radius:4px;vertical-align:.1em}
 @media (hover:hover){.app .plist.plist .prow:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}.app .plist.plist .ppos button:hover:not(.on){border-color:var(--acc);color:var(--acc)}.app .plist.plist .pclear:hover{color:var(--acc)}}
-.pitem.out .pname>span,.pitem.out .pc{color:var(--faint);text-decoration:line-through}.pitem.out .pp,.pitem.out .tag{opacity:.55}.pitem.out img{filter:grayscale(1)}
+.pitem.out .pname>span,.pitem.out .pc{color:var(--faint);text-decoration:line-through}.pitem.out .pp,.pitem.out .tag{opacity:.55}
 .pmore{display:flex;align-items:center;gap:1em;padding:.2em 1.07em 1.1em 2.4em}
-.pface{display:flex;align-items:center;gap:.9em;flex:none;font:400 .88em/1.5 var(--mono);color:var(--mut)}.pface .tm{display:flex;align-items:center;justify-content:center;width:6em;height:4.4em;background:var(--c);color:var(--k);border-radius:6px;overflow:hidden}.pface img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.pinfo{flex:none;font:400 .88em/1.5 var(--mono);color:var(--mut)}
 .pstats{flex:1;display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
 .pstats span{display:flex;flex-direction:column;align-items:center;background:var(--surface);padding-bottom:.5em;font:400 .93em var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
 .pstats small{align-self:stretch;text-align:center;margin-bottom:.45em;padding:.55em 0 .45em;background:var(--alt);font:700 .8em var(--sans);letter-spacing:.05em;color:var(--faint)}
@@ -475,7 +476,7 @@ header .who,header .title{background:transparent}
 /* duży ekran: litery i wiersze rosną razem z oknem, żeby 16 drużyn i skład wypełniły wysokość */
 @media (min-width:1700px) and (min-height:860px){
   .app.dash .board table{min-width:100%;font-size:var(--fs)!important}
-  .app.dash .board th.pos{min-width:calc(var(--fs)*6.8)}.app.dash .board tbody th.pos small{float:none;position:absolute;right:10px;top:0;margin:0;line-height:var(--row);font-size:calc(var(--fs) - 2px)}.app.dash .board td.at{font-size:calc(var(--fs) - 2px)!important}
+  .app.dash .board th.pos{min-width:calc(var(--fs)*6.8)}.app.dash .board tbody th.pos small{float:none;position:absolute;right:10px;top:0;margin:0;line-height:var(--row);font-size:calc(var(--fs) - 2px)}.app.dash .board td.lp,.app.dash .board td.at{font-size:calc(var(--fs) - 2px)!important}
   .app.dash .board thead th,.app.dash .rtab thead th,.app.dash .rhead{font-size:calc(var(--fs) - 2px)!important}
   .app.dash .dhead b,.app.dash .dhead .now{font-size:calc(var(--fs) + 1px)}.app.dash .dhead .now b{font-size:calc(var(--fs) + 4px)}.app.dash .dhead small{font-size:calc(var(--fs) - 1px)}
   .app.dash main{font-size:calc(var(--fs) + 1px)}.app.dash .ann{font-size:calc(var(--fs) + 1px)}.app.dash .sys,.app.dash .name{font-size:calc(var(--fs) - 1px)}
