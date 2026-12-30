@@ -7,6 +7,7 @@ import { teamOf } from './Draft'
 import Rosters from './Rosters'
 import Draft from './Draft'
 import { useLayout, Splitters, Arrange } from './Layout'
+import { useLook, Look } from './Look'
 const Board = lazy(() => import('./Board'))
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
@@ -247,13 +248,14 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   const wide = () => matchMedia('(min-width: 1100px)').matches
   const [side, setSide] = useState<'board' | 'roster'>(() => { try { return localStorage.getItem('czat.side') === 'roster' ? 'roster' : 'board' } catch { return 'board' } }) // prawa kolumna dashboardu na laptopie
   const goSide = (k: 'board' | 'roster') => { setSide(k); try { localStorage.setItem('czat.side', k) } catch {} }
+  const look = useLook()
   const layout = useLayout(), [arrange, setArrange] = useState(false)
   const dash = page === 'dash', showChat = page === 'chat' || dash
   useEffect(() => { const f = () => { if (page === 'dash' && !wide()) setPage('chat') }; f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [page])
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [reacs, setReacs] = useState<Reac[]>([])
   const [out, setOut] = useState<Out[]>([])
-  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick' | 'profile'>('')
+  const [sheet, setSheet] = useState<'' | 'menu' | 'admin' | 'pins' | 'quick' | 'profile' | 'look'>('')
   const [editing, setEditing] = useState<Msg | null>(null)
   const [typing, setTyping] = useState<Record<number, number>>({})
   const chRef = useRef<RealtimeChannel | null>(null)
@@ -610,7 +612,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
     }), [msgs, reacBy, pick, myPins, flash, swipe, nv, QUICK])
 
   return (
-    <div className={'app' + (dash ? ' dash side-' + side + layout.cls : '')} style={dash ? layout.style : undefined}>
+    <div className={'app' + (dash ? ' dash side-' + side + layout.cls : '') + look.cls} style={{ ...(dash ? layout.style : {}), ...look.style }}>
       <InAppBar />
       <header>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
@@ -663,6 +665,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
         <Sheet onClose={() => setSheet('')} title="Menu">
           {!admin && <button className="item" onClick={() => setSheet('profile')}><span><b>Mój profil</b><small>{who(me)}</small></span></button>}
           {dash && <button className="item" onClick={() => { setSheet(''); setArrange(true) }}><span><b>Ułóż dashboard</b><small>Zamień okna miejscami</small></span></button>}
+          <button className="item" onClick={() => setSheet('look')}><span><b>Wygląd</b><small>Wielkość liter i czcionka</small></span></button>
           <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={async () => { if (await ui.confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
@@ -724,14 +727,15 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
             </div>) })}
         </Sheet>
       )}
+      {sheet === 'look' && <Sheet onClose={() => setSheet('')} title="Wygląd" clear><Look l={look} /></Sheet>}
       {sheet === 'admin' && <Admin onClose={() => setSheet('')} />}
     </div>
   )
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Sheet({ title, onClose, children, clear }: { title: string; onClose: () => void; children: React.ReactNode; clear?: boolean }) {
   return (
-    <div className="veil" onClick={onClose}>
+    <div className={'veil' + (clear ? ' clear' : '')} onClick={onClose}>
       <div className="sheet" onClick={e => e.stopPropagation()}>
         <div className="sheethead"><b>{title}</b><button className="ghost" onClick={onClose}>✕</button></div>
         {children}

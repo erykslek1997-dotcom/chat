@@ -104,16 +104,17 @@ export default function Draft({ me }: { me: number }) {
     const round = Math.ceil(curNo / d.teams), key = d.id + ':' + round, first = !shown.current.startsWith(d.id + ':')
     let left = el.scrollLeft, top = el.scrollTop
     if (shown.current !== key) {
-      const cols = el.querySelectorAll<HTMLElement>('thead [data-round]'), pos = el.querySelector<HTMLElement>('thead th.pos')?.offsetWidth || 0
+      const cols = el.querySelectorAll<HTMLElement>('thead [data-round]'), pos = el.querySelector('thead th.pos')?.getBoundingClientRect().width || 0
       // na szerokim ekranie zostaje widoczna też poprzednia runda
       const at = cols[Math.max(0, round - (el.clientWidth > 700 ? 2 : 1))]
       if (at) left = el.scrollLeft + at.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientLeft - pos
       shown.current = key
     }
-    const row = el.querySelector<HTMLElement>('tr.curRow'), head = el.querySelector<HTMLElement>('thead')?.offsetHeight || 0
-    if (row) {
-      if (row.offsetTop - head < top) top = row.offsetTop - head
-      else if (row.offsetTop + row.offsetHeight > top + el.clientHeight) top = row.offsetTop + row.offsetHeight - el.clientHeight
+    const row = el.querySelector<HTMLElement>('tr.curRow'), head = el.querySelector('thead')?.getBoundingClientRect().height || 0
+    if (row) { // pozycje z ekranu, więc zgadzają się też przy powiększonych literach
+      const b = row.getBoundingClientRect(), y = b.top - el.getBoundingClientRect().top - el.clientTop + el.scrollTop
+      if (y - head < top) top = y - head
+      else if (y + b.height > top + el.clientHeight) top = y + b.height - el.clientHeight
     }
     el.scrollTo({ left, top, behavior: first ? 'auto' : 'smooth' })
   }, [d?.id, curNo, ready, size])
