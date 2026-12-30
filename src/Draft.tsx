@@ -79,6 +79,31 @@ export default function Draft({ me }: { me: number }) {
     if (d && left !== null && left <= 0 && now - lastTick.current > 4000) { lastTick.current = now; sb.rpc('draft_tick', { p_id: d.id }) }
   }, [now])
 
+  // tabela sama przewija się do bieżącej rundy (gdy runda się zmieni) i pilnuje, żeby było widać wiersz wybierającego
+  const boardRef = useRef<HTMLDivElement>(null), shown = useRef('')
+  const curNo = d && d.status !== 'done' && d.status !== 'setup' ? d.cur : 0
+  const [font, setFont] = useState(false) // szerokości kolumn są pewne dopiero po wczytaniu czcionki i picków
+  useEffect(() => { document.fonts.load("500 14px 'IBM Plex Sans Condensed'").catch(() => {}).then(() => setFont(true)) }, [])
+  const ready = font && (curNo < 2 || picks.length > 0)
+  useEffect(() => {
+    const el = boardRef.current; if (!el || !d || !curNo || !ready) return
+    const round = Math.ceil(curNo / d.teams), key = d.id + ':' + round, first = !shown.current.startsWith(d.id + ':')
+    let left = el.scrollLeft, top = el.scrollTop
+    if (shown.current !== key) {
+      const cols = el.querySelectorAll<HTMLElement>('thead [data-round]'), pos = el.querySelector<HTMLElement>('thead th.pos')?.offsetWidth || 0
+      // na szerokim ekranie zostaje widoczna też poprzednia runda
+      const at = cols[Math.max(0, round - (el.clientWidth > 700 ? 2 : 1))]
+      if (at) left = el.scrollLeft + at.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientLeft - pos
+      shown.current = key
+    }
+    const row = el.querySelector<HTMLElement>('tr.curRow'), head = el.querySelector<HTMLElement>('thead')?.offsetHeight || 0
+    if (row) {
+      if (row.offsetTop - head < top) top = row.offsetTop - head
+      else if (row.offsetTop + row.offsetHeight > top + el.clientHeight) top = row.offsetTop + row.offsetHeight - el.clientHeight
+    }
+    el.scrollTo({ left, top, behavior: first ? 'auto' : 'smooth' })
+  }, [d?.id, curNo, ready])
+
   const pick = async (e: React.FormEvent) => {
     e.preventDefault(); if (!d || !txt.trim()) return
     const { error } = await sb.rpc('draft_pick', { p_id: d.id, p_player: txt.trim() }); if (err(error)) setTxt('')
@@ -122,8 +147,8 @@ export default function Draft({ me }: { me: number }) {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}
 
-        <div className="board"><table>
-          <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
+        <div className="board" ref={boardRef}><table>
+          <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th data-round={r + 1} title={'Runda ' + (r + 1)}>Lp</th><th title={'Runda ' + (r + 1)}>Pick</th><th>godz.</th></Cell>)}</tr></thead>
           <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
             <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && d.status === 'live' ? ' curRow' : '')}>
               <th className="pos">#{t}{d.clock > 0 && <small>{fmt(t === cur && left !== null ? left : bank(t))}</small>}</th>
