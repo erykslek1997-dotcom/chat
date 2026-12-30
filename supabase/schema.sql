@@ -269,8 +269,8 @@ declare i int;
 begin
   perform public.need_admin();
   delete from team_members where team > 0;
-  update teams set pass = 'x' || n, drawn = false where n > 0;
-  for i in select n from teams loop update teams set pass = public.new_pass() where n = i; perform public.reset_identity(i); end loop;
+  update teams set pass = 'x' || n, drawn = false, nick = null where n > 0;
+  for i in select n from teams order by random() loop update teams set pass = public.new_pass() where n = i; perform public.reset_identity(i); end loop;
 end $$;
 
 -- nowe hasło jednego zespołu: jego urządzenia zostają wylogowane (niedostępne w trybie "Gram z wami")
@@ -1670,10 +1670,20 @@ insert into public.name_words (kind, w) values
 ('first','Zydrunas')
 on conflict do nothing;
 
+-- oficjalne nazwy na ten draft: losowane, każda najwyżej raz
+insert into public.name_words (kind, w) values
+('official','Shaq''shuka'),('official','DeAndrut'),('official','LeShwarma'),('official','Makaronen'),
+('official','DeRogal'),('official','Czomberlain'),('official','Trae-misu'),('official','McGravy'),
+('official','BigMacHale'),('official','Kobeef'),('official','Ayranas'),('official','Karmel-Pope'),
+('official','Cutlet'),('official','Barszczley'),('official','Schabonis'),('official','Gnocchić')
+on conflict do nothing;
+
 create or replace function public.new_nick() returns text
 language plpgsql volatile security definer set search_path = public as $$
 declare a text; b text; s text; i int := 0;
 begin
+  select w into s from name_words where kind = 'official' and not exists (select 1 from teams where nick = w) order by random() limit 1;
+  if s is not null then return s; end if;
   loop
     select w into a from name_words where kind = case when random() < 0.5 then 'dish' else 'first' end order by random() limit 1;
     select w into b from name_words where kind = 'animal' order by random() limit 1;
@@ -1699,9 +1709,10 @@ create or replace function public.chat_id() returns int
 language sql stable security definer set search_path = public as $$
   select case when public.is_admin() then 0 else (select t.alias from teams t where t.n = public.my_team()) end
 $$;
+-- kolejność listy nie może zdradzać numeru zespołu
 create or replace function public.team_names() returns table (alias int, nick text, avatar text)
 language sql stable security definer set search_path = public as $$
-  select t.alias, t.nick, t.avatar from teams t where public.in_game()
+  select t.alias, t.nick, t.avatar from teams t where public.in_game() order by t.alias
 $$;
 create or replace function public.my_nick() returns table (alias int, nick text, avatar text)
 language sql stable security definer set search_path = public as $$
@@ -1978,6 +1989,17 @@ begin
     update public.messages m set team = t.alias from public.teams t where m.team = t.n and m.team between 1 and 20 and not m.sys;
     update public.messages m set pinned_by = t.alias from public.teams t where m.pinned_by = t.n and m.pinned_by between 1 and 20;
     update public.reactions x set team = t.alias from public.teams t where x.team = t.n and x.team between 1 and 20;
+  end if;
+end $$;
+
+-- raz: obecne zespoły dostają oficjalne nazwy
+do $$
+declare i int;
+begin
+  if exists (select 1 from public.teams t where not exists (select 1 from public.name_words w where w.kind = 'official' and w.w = t.nick))
+     and exists (select 1 from public.name_words w where w.kind = 'official' and not exists (select 1 from public.teams t where t.nick = w.w)) then
+    update public.teams set nick = null where n > 0;
+    for i in select n from public.teams order by random() loop update public.teams set nick = public.new_nick() where n = i; end loop;
   end if;
 end $$;
 

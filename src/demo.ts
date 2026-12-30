@@ -12,11 +12,11 @@ if (DEMO) {
   const ME = 3, MY_ALIAS = 3333
   const now = Date.now(), T = (min: number) => new Date(now - min * 60e3).toISOString()
   const names = [
-    { alias: MY_ALIAS, nick: 'LeTaco Mrówkojad', avatar: null },
-    { alias: 1737, nick: 'Kawhi Świstak', avatar: null },
-    { alias: 4800, nick: 'LeHummus Rosomak', avatar: null },
-    { alias: 5395, nick: 'Pierogi Aksolotl', avatar: null },
-    { alias: 7227, nick: 'LeAntawn Kiwi', avatar: null },
+    { alias: MY_ALIAS, nick: 'LeShwarma', avatar: null },
+    { alias: 1737, nick: 'Kobeef', avatar: null },
+    { alias: 4800, nick: 'Trae-misu', avatar: null },
+    { alias: 5395, nick: 'Barszczley', avatar: null },
+    { alias: 7227, nick: 'Gnocchić', avatar: null },
   ]
   let mid = 20
   const msgs: any[] = [
