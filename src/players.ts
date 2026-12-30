@@ -480,7 +480,7 @@ export const PLAYERS: P[] = [
   ["Xavier Munford", "SG", "MEM", null, 5.7, 2.2, 1.6, 0.9, 0.2, 1.1, 41.6, null, null, 48.1, 17.4, 14, 204098, -3.1],
 ]
 
-// pierwszy kontrakt w NBA; ta sama lista jest w supabase/schema.sql (draft_pool)
+// pierwszy kontrakt w NBA
 export const ROOKIES = new Set([
   "Anthony Davis", "Andrew Wiggins", "Bradley Beal", "Karl-Anthony Towns", "Nikola Mirotic", "Jabari Parker", "Victor Oladipo", "D'Angelo Russell", "Dion Waiters",
   "Jonas Valanciunas", "Otto Porter", "Jahlil Okafor", "Aaron Gordon", "Cody Zeller", "Damian Lillard", "Kristaps Porzingis", "Nemanja Bjelica", "Harrison Barnes",

@@ -427,8 +427,8 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from draft_picks where draft_id = p_id and lower(trim(player)) = lower(trim(p)))
 $$;
 
--- pula graczy draftu i rookie (pierwszy kontrakt); pusta pula = bez sprawdzania nazwisk
-create table if not exists public.draft_pool (player text primary key, rookie boolean not null default false);
+-- nazwiska graczy: skrót („LeBron”) zapisuje się pełnym nazwiskiem, żeby nikt nie wziął tego samego gracza dwa razy
+create table if not exists public.draft_pool (player text primary key);
 alter table public.draft_pool enable row level security;
 revoke all on public.draft_pool from anon, authenticated;
 insert into public.draft_pool (player) select unnest(array[
@@ -471,21 +471,6 @@ insert into public.draft_pool (player) select unnest(array[
   'Jordan Clarkson', 'Langston Galloway', 'Markel Brown', 'Tarik Black', 'Tim Frazier', 'Tyler Johnson', 'Norman Powell', 'Darrun Hilliard', 'Ryan Hollins',
   'Jonathon Simmons', 'Josh Richardson', 'Lamar Patterson', 'T.J. McConnell', 'Marcelo Huertas'
 ]) on conflict do nothing;
-update public.draft_pool set rookie = player in (
-  'Anthony Davis', 'Andrew Wiggins', 'Bradley Beal', 'Karl-Anthony Towns', 'Nikola Mirotic', 'Jabari Parker', 'Victor Oladipo', 'D''Angelo Russell', 'Dion Waiters',
-  'Jonas Valanciunas', 'Otto Porter', 'Jahlil Okafor', 'Aaron Gordon', 'Cody Zeller', 'Damian Lillard', 'Kristaps Porzingis', 'Nemanja Bjelica', 'Harrison Barnes',
-  'Alex Len', 'Mario Hezonja', 'Terrence Ross', 'Nerlens Noel', 'Bojan Bogdanovic', 'Marcus Smart', 'Willie Cauley-Stein', 'Andre Drummond', 'Ben McLemore',
-  'Emmanuel Mudiay', 'Julius Randle', 'Meyers Leonard', 'Jeremy Lamb', 'John Henson', 'Kentavious Caldwell-Pope', 'Maurice Harkless', 'Nik Stauskas', 'Stanley Johnson',
-  'Trey Burke', 'Frank Kaminsky', 'Jared Sullinger', 'Noah Vonleh', 'Tyler Zeller', 'C.J. McCollum', 'Elfrid Payton', 'Justise Winslow', 'Terrence Jones',
-  'Andrew Nicholson', 'Doug McDermott', 'Michael Carter-Williams', 'Myles Turner', 'Donatas Motiejunas', 'Evan Fournier', 'Steven Adams', 'Kelly Olynyk', 'Trey Lyles',
-  'Devin Booker', 'Miles Plumlee', 'Shabazz Muhammad', 'Zach LaVine', 'Cameron Payne', 'Festus Ezeli', 'Giannis Antetokounmpo', 'T.J. Warren', 'Adreian Payne',
-  'Kelly Oubre', 'Dennis Schroder', 'Terry Rozier', 'Joffrey Lauvergne', 'Rashad Vaughn', 'Tyler Ennis', 'Gary Harris', 'Jerian Grant', 'Sergey Karasev', 'Gorgui Dieng',
-  'Tony Snell', 'Bobby Portis', 'Justin Anderson', 'Mason Plumlee', 'Solomon Hill', 'Nikola Jokic', 'Reggie Bullock', 'Rodney Hood', 'Shabazz Napier', 'Tyus Jones',
-  'Andre Roberson', 'Archie Goodwin', 'Boban Marjanovic', 'Clint Capela', 'P.J. Hairston', 'Rudy Gobert', 'Kyle Anderson', 'R.J. Hunter', 'Richaun Holmes', 'Joe Young',
-  'Montrezl Harrell', 'Allen Crabbe', 'Hollis Thompson', 'Isaiah Canaan', 'Mike Muscala', 'Raul Neto', 'Ray McCallum', 'Willie Reed', 'Dwight Powell', 'JaKarr Sampson',
-  'Jerami Grant', 'Johnny O''Bryant', 'Jordan Clarkson', 'Langston Galloway', 'Markel Brown', 'Tarik Black', 'Tyler Johnson', 'Norman Powell', 'Darrun Hilliard',
-  'Jonathon Simmons', 'Josh Richardson', 'Lamar Patterson', 'T.J. McConnell', 'Marcelo Huertas'
-) where player is not null;
 
 create or replace function public.draft_norm(p text) returns text
 language sql immutable as $$
@@ -500,16 +485,11 @@ language sql stable security definer set search_path = public as $$
     c as (select player from g, t where position(' ' in n) > 0 and position(' ' || n || ' ' in ' ' || x || ' ') > 0)
   select coalesce((select min(player) from a having count(*) = 1), (select min(player) from b having count(*) = 1), (select min(player) from c having count(*) = 1))
 $$;
--- dlaczego zespół nie może wziąć gracza (null = może); limitu rookie pilnują sami gracze
+-- jedyna blokada: gracz już wybrany; resztę zasad pilnują sami gracze
 create or replace function public.draft_no(p_id bigint, p_team int, p_no int, p text) returns text
-language plpgsql stable security definer set search_path = public as $$
-declare pl text := public.draft_find(p);
-begin
-  if not exists (select 1 from draft_pool) then return case when public.draft_taken(p_id, p) then 'Ten zawodnik jest już wybrany.' end; end if;
-  if pl is null then return 'Nie ma takiego gracza na BOARD. Wpisz imię i nazwisko.'; end if;
-  if public.draft_taken(p_id, pl) then return 'Ten zawodnik jest już wybrany.'; end if;
-  return null;
-end $$;
+language sql stable security definer set search_path = public as $$
+  select case when public.draft_taken(p_id, coalesce(public.draft_find(p), p)) then 'Ten zawodnik jest już wybrany.' end
+$$;
 
 -- zużyty czas bieżącej tury schodzi z puli zespołu
 create or replace function public.draft_spend(p_id bigint) returns void

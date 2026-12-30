@@ -40,8 +40,8 @@ if (DEMO) {
   const ready = Promise.all([import('./players'), import('./Board')]).then(([{ PLAYERS }, { findPlayer }]) => {
     // to samo co draft_no w bazie
     check = t => {
-      const name = PLAYERS[findPlayer(t)]?.[0]; if (!name || !pool.some(p => p.name === name)) throw new Error('Nie ma takiego gracza na BOARD. Wpisz imię i nazwisko.')
-      if (picks.some(p => p.player === name)) throw new Error('Ten zawodnik jest już wybrany.')
+      const name = PLAYERS[findPlayer(t)]?.[0] ?? t
+      if (picks.some(p => p.player?.toLowerCase() === name.toLowerCase())) throw new Error('Ten zawodnik jest już wybrany.')
       return name
     }
     pool = shuffle(PLAYERS.filter(p => (p[15] as number) >= 35).map(p => ({ name: p[0], cap: p[3] as number | null })))

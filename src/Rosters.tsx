@@ -121,7 +121,7 @@ function Squads({ d, rots, team, setTeam, me, admin, reload }: { d: D; rots: Rot
               <td className="min"><input inputMode="decimal" disabled={locked} value={c.val(20 + i, 'c')}
                 onChange={e => c.set(20 + i, 'c', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
             </tr>))}</tbody>
-          <tfoot><tr><th className="rn">Σ</th><td className="sum" colSpan={2}><div><span>Suma CAP</span><span className={limit !== null && total > limit ? 'over' : ''}>{String(total).replace('.', ',')}{limit !== null && ` / ${limit}`}</span></div></td></tr></tfoot>
+          <tfoot><tr><th className="rn">Σ</th><td className="sum" colSpan={2}><div><span>Suma CAP</span><span>{String(total).replace('.', ',')}{limit !== null && ` / ${limit}`}</span></div></td></tr></tfoot>
         </table>
       </div>
     </>
