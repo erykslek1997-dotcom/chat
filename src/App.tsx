@@ -440,12 +440,12 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
     <div className="quick" onClick={ev => ev.stopPropagation()}>
       {QUICK.map((e, i) => <button key={i} onClick={() => react(m.id, e)}><E e={e} /></button>)}
       <button title="Inna reakcja" onClick={() => { setMore(m.id); setPick(null) }}>➕</button>
-      <span className="sep" />
+      {!m.sys && <><span className="sep" />
       <button title="Odpowiedz" onClick={() => { setReply(m); setPick(null); inRef.current?.focus() }}>↩︎</button>
       <button title={myPins.includes(m.id) ? 'Odepnij u mnie' : 'Przypnij dla mnie'} className={myPins.includes(m.id) ? 'on' : ''} onClick={() => { toggleMyPin(m.id); setPick(null) }}>🔖</button>
       {canEdit(m) && <button title="Edytuj" onClick={() => { setReply(null); setEditing(m); setText(m.body); setPick(null); inRef.current?.focus() }}>✏️</button>}
       {m.team === me && !m.sys && <button title="Usuń" onClick={() => del(m)}>🗑</button>}
-      {(!m.pinned || admin || m.pinned_by === me) && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) ui.alert(error.message) }}>📌</button>}
+      {(!m.pinned || admin || m.pinned_by === me) && <button title={m.pinned ? 'Odepnij dla wszystkich' : 'Przypnij dla wszystkich'} className={m.pinned ? 'on' : ''} onClick={async () => { setPick(null); const { error } = await sb.rpc('pin', { p_msg: m.id, p_pin: !m.pinned }); if (error) ui.alert(error.message) }}>📌</button>}</>}
     </div>
   )
   const [view, setView] = useState('')
@@ -594,7 +594,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       ))}</div>
       const picker = pick === m.id && actions(m)
       const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
-      if (m.sys) return <div key={m.id} id={'m' + m.id} className="sys" onClick={() => go('picks')}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>
+      if (m.sys) return <div key={m.id} id={'m' + m.id} className="sysrow"><div className="sys" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>{picker}{reactBar}</div>
       if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
       return (
         <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>
