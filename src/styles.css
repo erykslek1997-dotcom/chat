@@ -479,7 +479,7 @@ header .who,header .title{background:transparent}
   .app.dash{--row:clamp(32px,calc((100vh - 262px)/(var(--teams,16) + 5)),72px);--fs:clamp(14px,min(calc(var(--row)*.42),.7vw),24px);grid-template-columns:var(--L,calc(var(--fs)*25.7)) minmax(0,1fr) var(--R,calc(var(--fs)*35));grid-template-rows:auto minmax(0,1fr) var(--B)}
   .app.dash>.bcol{grid-column:var(--board-c);grid-row:var(--board-r)}
   .app.dash>.rcol{grid-column:var(--roster-c);grid-row:var(--roster-r)}
-  .app.dash .dtabs{height:44px}.app.dash .bcol .plist>*{--n:174px}.app.dash .dtabs button{height:32px}.app.dash .draft>.dsel{bottom:6px;height:32px}
+  .app.dash .dtabs{height:var(--dt)}.app.dash .bcol .plist>*{--n:174px}.app.dash .dtabs button{height:calc(var(--dt) - 20px)}.app.dash .draft>.dsel{bottom:10px;height:calc(var(--dt) - 20px)}
   .app.dash.fitb .rcol .sheet1{flex:none;height:230px}
   .app.dash .rcol .rtab input{height:31px}.app.dash .rcol .rtab textarea.rline{line-height:31px}
 }
@@ -489,12 +489,12 @@ header .who,header .title{background:transparent}
   /* numery drużyn w pasku z zakładkami */
   .app.dash .rcol .rot .chips{position:absolute;top:0;right:0;display:flex;height:calc(var(--bar) - 1px);border:0;background:var(--panel);max-width:75%;overflow-x:auto}
   .app.dash .rcol .rot .chips button,.app.dash .rcol .rot .chips button.on{width:40px;height:100%}
-  .app.dash .rcol .rot{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:30px auto;overflow:auto}
+  .app.dash .rcol .rot{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:var(--hd,30px) auto;overflow:auto}
   .app.dash .rcol .rot>.muted,.app.dash .rcol .rot>.lockset{grid-column:1/-1;order:9}
   .app.dash .rcol .squad{grid-column:1;grid-row:1/3}
-  .app.dash .rcol .rhead{grid-column:2;grid-row:1;height:30px;align-items:center;padding:0 14px;background:#18191c;border-left:1px solid #33363f}
+  .app.dash .rcol .rhead{grid-column:2;grid-row:1;height:var(--hd,30px);align-items:center;padding:0 14px;background:#18191c;border-left:1px solid #33363f}
   .app.dash .rcol .rhead+.grid{grid-column:2;grid-row:2;border-left:1px solid #33363f}
-  .app.dash .rcol .squad .rtab{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:30px repeat(var(--half),var(--row));grid-auto-flow:column}
+  .app.dash .rcol .squad .rtab{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:var(--hd,30px) repeat(var(--half),var(--row));grid-auto-flow:column}
   .app.dash .rcol .squad .rtab>*{display:contents}
   .app.dash .rcol .squad .rtab tr.benchstart,.app.dash .rcol .squad .rtab tr.benchstart~tr,.app.dash .rcol .squad .rtab tfoot tr{grid-column:2}.app.dash .rcol .squad .rtab tr.benchstart{grid-row:2}
   .app.dash .rcol .squad .rtab tr{display:grid;grid-template-columns:48px minmax(0,1fr) max(72px,calc(var(--fs,14px)*4))}.app.dash .rcol .squad .rtab thead tr{grid-column:1/-1}
@@ -531,14 +531,20 @@ header .who,header .title{background:transparent}
   .app.dash>.dcol>.draft{--row:clamp(22px,calc((100cqh - 158px)/var(--teams,16)),72px)}
 }
 @media (min-width:1700px) and (min-height:860px){
-  .app.dash>.dcol>.draft{--row:clamp(22px,calc((100cqh - 138px)/var(--teams,16)),72px);--fs:clamp(11px,min(calc(var(--row)*.46),max(13px,1.35cqw)),24px)}
+  .app.dash>.dcol>.draft{--row:clamp(22px,calc((100cqh - var(--bar) - var(--hd) - var(--dt) - 16px)/var(--teams,16)),72px);--fs:clamp(11px,min(calc(var(--row)*.46),max(13px,1.35cqw)),24px)}
   .app.dash:not(.fitb)>.rcol{container:sklady/size}
-  .app.dash:not(.fitb)>.rcol>.rosters{--row:clamp(22px,calc((100cqh - 206px)/var(--sall,15)),90px);--fs:clamp(11px,min(calc(var(--row)*.46),4cqw),24px)}
+  .app.dash:not(.fitb)>.rcol>.rosters{--row:clamp(22px,calc((100cqh - var(--bar) - 2*var(--hd) - 98px)/var(--sall,15)),90px);--fs:clamp(11px,min(calc(var(--row)*.46),4cqw),24px)}
 }
 @media (min-width:1700px) and (min-height:860px){@container sklady (min-width:760px){
-  .app.dash:not(.fitb)>.rcol>.rosters{--row:clamp(22px,calc((100cqh - 90px)/var(--shalf,5)),170px);--fs:clamp(11px,min(calc(var(--row)*.46),max(13px,1.6cqw)),30px)}
+  .app.dash:not(.fitb)>.rcol>.rosters{--row:clamp(22px,calc((100cqh - var(--bar) - var(--hd) - 12px)/var(--shalf,5)),170px);--fs:clamp(11px,min(calc(var(--row)*.46),max(13px,1.6cqw)),30px)}
 }}
 /* BOARD w szerokim oknie dashboardu: szukanie i pozycje w jednym pasku */
 @media (min-width:1100px){@container (min-width:900px){
   .app.dash .pbar{background:var(--panel);padding:0}.app.dash .ppos{border:0}.app.dash .ppos button{height:48px}
 }}
+/* duży ekran: paski i nagłówki rosną razem z literami */
+@media (min-width:1700px) and (min-height:860px){
+  .app.dash{--bar:clamp(48px,3.5vh,62px);--hd:clamp(32px,2.6vh,46px);--dt:clamp(52px,3.8vh,66px)}
+  .app.dash .board thead th,.app.dash .rtab thead th,.app.dash .lhead button,.app.dash .phead button{height:var(--hd)}
+  .app.dash .ppos button{height:calc(var(--hd) + 6px)}
+}
