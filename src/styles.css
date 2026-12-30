@@ -427,17 +427,17 @@ header .who,header .title{background:transparent}
   .app.dash.side-board>.rcol,.app.dash.side-roster>.bcol{display:none}
   .app.dash .subtabs{height:36px;background:var(--bg)!important}
 }
-/* BOARD: lista graczy; na telefonie klub, nazwisko i CAP stoją w miejscu, statystyki przesuwa się w bok */
+/* BOARD: wąsko lista (nazwisko, pozycja, CAP; statystyki po kliknięciu), szeroko pełna tabela */
 .plist{--f:'IBM Plex Sans Condensed',system-ui,sans-serif;container-type:inline-size;flex:1;min-height:0;display:flex;flex-direction:column;background:#0c0d10;font-family:var(--f)}
 .plist>*{--l:54px;--n:116px;--cap:56px;--w:48px;--bg1:#0c0d10;--bg2:#1b1f28;}
 .plist button{background:none;border:0;border-radius:0;font-family:var(--f);font-weight:600;color:var(--muted);line-height:1}
 .plist button.on{color:#fff}
-.pbar input{background:transparent;border:0;border-bottom:1px solid #1b1d23;border-radius:0;padding:0 16px;height:48px;font:500 16px var(--f)}
+.pq{display:flex;align-items:center;border-bottom:1px solid #1b1d23}.pq>input{flex:1;min-width:0}.pcap{display:flex;align-items:center;gap:4px;padding-right:16px;font:500 14px var(--f);color:var(--muted)}.plist .pcap input{width:44px;padding:0;text-align:center}
+.pbar input{background:transparent;border:0;border-radius:0;padding:0 16px;height:48px;font:500 16px var(--f)}
 .ppos{display:flex}.ppos button{flex:1 1 auto;height:46px;padding:0 6px;font-size:14px;letter-spacing:.03em}
 .ppos button.on,.phead button.on{box-shadow:inset 0 -2px 0 #fff}
-.pscroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-snap-type:x mandatory;scroll-padding-left:calc(var(--l) + var(--n) + var(--cap))}
+.pscroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .ptable{position:relative;width:max-content}
-.snap{position:absolute;top:0;bottom:0;width:var(--w);left:calc(var(--l) + var(--n) + var(--cap) + var(--k)*var(--w));scroll-snap-align:start;pointer-events:none}
 .prow{grid-template-rows:100%}.phead,.prow{display:grid;grid-template-columns:var(--l) var(--n) var(--cap) repeat(12,var(--w));align-items:center;padding-right:calc((100cqw - var(--l) - var(--n) - var(--cap)) - 3*var(--w))}
 .phead{--bg:#1c1f27;position:sticky;top:0;z-index:3;background:var(--bg)}
 .phead button{height:36px;padding:0;text-align:center;font-size:12.5px;color:#a4aab8}
@@ -454,13 +454,23 @@ header .who,header .title{background:transparent}
 .prow .cp,.prow .num{display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .prow i{font-style:normal}.prow .tm img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}.prow.out img{filter:grayscale(1);opacity:.35}.prow .cp{font-size:23px;font-weight:700;color:#fff}.prow .num{font-size:16px;font-weight:500;color:#eceef4}
 .prow.out .tm{background:#1b1d23}.prow.out *{color:#4d515c!important}.prow.out b{text-decoration:line-through;text-decoration-thickness:2px}
-@container (max-width:379px){.plist>*{--l:48px;--n:106px;--cap:50px;--w:46px}.pn{padding-left:8px}.pn b{font-size:16px}.pn b.lg{font-size:13px}.pn b.xl{font-size:11.5px}.prow .cp{font-size:21px}}
 /* telefon i tablet: linia między każdą kolumną */
 @container (max-width:899px){.prow .num{align-self:stretch;font-size:17px;border-left:1px solid #2c303b}.plist .phead button:not(.l):not(.cap){border-left:1px solid #363b48}}
-@container (min-width:600px){.pscroll{scroll-snap-type:none}.snap{display:none}.ptable{width:auto;min-width:max-content}.phead,.prow{padding-right:0;grid-template-columns:var(--l) var(--n) var(--cap) repeat(12,minmax(var(--w),1fr))}}
+.lhead,.lrow{display:grid;grid-template-columns:minmax(0,1fr) 64px 72px;align-items:center;width:100%;padding:0 16px}
+.lhead{position:sticky;top:0;z-index:1;background:#15171c;border-bottom:1px solid #2b2e37}
+.lhead button{height:36px;padding:0;font-size:12.5px;text-align:center}.lhead .l,.plist .ln{text-align:left}
+.litem{border-bottom:1px solid #1b1d23}.litem.open{background:#15171c}
+.plist .lrow{min-height:48px;font-size:17px;font-weight:500;color:var(--text);text-align:center;font-variant-numeric:tabular-nums}
+.ln{line-height:1.2;padding:6px 8px 6px 0}.lp{font-size:15px;color:var(--muted)}.lc{font-size:19px;font-weight:600;color:#6bae87}
+.lmore{display:flex;flex-direction:column;gap:12px;padding:4px 16px 16px}
+.lface{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--muted)}.lface .tm{display:flex;align-items:center;justify-content:center;width:88px;height:64px;background:var(--c);color:var(--k)}.lface img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.lstats{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:#2b2e37;border:1px solid #2b2e37}
+.lstats span{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;background:#0c0d10;font-size:16px;line-height:1;font-variant-numeric:tabular-nums}.lstats small{font-size:11.5px;color:var(--muted)}
+.litem.out .lrow *{color:#5a5e69}.litem.out .ln{text-decoration:line-through}.litem.out img{filter:grayscale(1)}
+@container (min-width:600px){.ptable{width:auto;min-width:max-content}.phead,.prow{padding-right:0;grid-template-columns:var(--l) var(--n) var(--cap) repeat(12,minmax(var(--w),1fr))}}
 @container (min-width:900px){
   .plist>*{--l:84px;--bg2:#111318}
-  .pbar{display:flex;gap:32px;padding:0 16px;border-bottom:1px solid #2b2e37}.pbar input{border:0;padding:0;flex:0 0 260px}.ppos button{height:48px;padding:0 14px}
+  .pbar{display:flex;gap:32px;padding:0 16px;border-bottom:1px solid #2b2e37}.pq{border:0}.pq>input{padding:0;width:200px}.ppos button{height:48px;padding:0 14px}
   .ptable{min-width:0}.phead,.prow{grid-template-columns:var(--l) minmax(200px,1.6fr) 120px repeat(12,minmax(0,1fr))}
   .phead{--bg:var(--bg1);border-bottom:1px solid #2b2e37}.phead button{height:44px;font-size:13.5px}
   .prow{height:58px;border-bottom:1px solid #1b1d23}.prow .num{align-self:stretch;font-size:18px;color:#c3c7d1}
@@ -487,6 +497,8 @@ header .who,header .title{background:transparent}
   .app.dash .plist>*{--l:40px;--n:166px;--cap:48px;--w:43px;--bg1:var(--bg);--bg2:#16171a}
   .app.dash .pbar input{font-size:14px;padding:0 14px}
   .app.dash .ppos{border-bottom:1px solid var(--line)}.app.dash .ppos button{height:36px;font-size:14px;letter-spacing:0}
+  .app.dash .pcap{font-size:inherit;font-family:var(--t);padding-right:14px}.app.dash .plist .pcap input{width:3em;padding:0;background:none}
+  .app.dash .lhead{background:#18191c}.app.dash .lhead button{height:30px;font-size:12px}.app.dash .lrow{min-height:var(--row);font-size:14px}.app.dash .lp{font-size:13px}.app.dash .lc{font-size:15px}.app.dash .ln{padding:4px 8px 4px 0}
   .app.dash .phead{--bg:#18191c;border-bottom:1px solid var(--line)}.app.dash .phead button{height:30px;font-size:12px;letter-spacing:.03em;border:0!important;color:var(--muted)}.app.dash .phead button.on{color:var(--text)}
   .app.dash .prow{height:var(--row);border-bottom:1px solid #232428}
   .app.dash .prow .tm{background:var(--bg);border:0;font-size:11px;color:var(--muted)}.app.dash .prow .tm img{object-fit:cover}
@@ -535,6 +547,8 @@ header .who,header .title{background:transparent}
   .app.dash .rot .chips button,.app.dash .rot .chips button.on,.app.dash .subtabs button,.app.dash .ppos button,.app.dash .pbar input,.app.dash .dtabs button{font-size:var(--fs)}
   .app.dash .bcol .plist>*{--l:calc(var(--row)*1.2);--n:calc(var(--fs)*12.4);--cap:calc(var(--fs)*3.45);--w:calc(var(--fs)*3.07)}
   .app.dash .pn .fn,.app.dash .pn b,.app.dash .pn b.lg,.app.dash .pn b.xl,.app.dash .prow .num{font-size:var(--fs)}.app.dash .pn .meta{font-size:calc(var(--fs) - 2px)}.app.dash .prow .cp{font-size:calc(var(--fs) + 1px)}
+  .app.dash .pcap{font-size:var(--fs)}
+  .app.dash .lrow{font-size:var(--fs);grid-template-columns:minmax(0,1fr) calc(var(--fs)*4.5) calc(var(--fs)*5)}.app.dash .lhead{grid-template-columns:minmax(0,1fr) calc(var(--fs)*4.5) calc(var(--fs)*5)}.app.dash .lhead button,.app.dash .lp,.app.dash .lface{font-size:calc(var(--fs) - 2px)}.app.dash .lc{font-size:calc(var(--fs) + 1px)}.app.dash .lstats span{font-size:var(--fs)}.app.dash .lstats small{font-size:calc(var(--fs)*.7)}
   .app.dash>.cards button,.app.dash .pinbar,.app.dash .dsel,.app.dash>header .nm{font-size:var(--fs)!important}
   .app.dash .bubble time,.app.dash .bubble small,.app.dash .ann small,.app.dash .quote{font-size:calc(var(--fs) - 3px)}
   .app.dash .compose textarea,.app.dash .compose input{font-size:calc(var(--fs) + 1px)}

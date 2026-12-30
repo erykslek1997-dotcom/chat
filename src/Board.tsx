@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { sb } from './supabase'
 import { PLAYERS, type P } from './players'
 
@@ -10,6 +10,7 @@ const COLORS: Record<string, string> = {
 const LIGHT = new Set(['GSW', 'IND', 'SAS', 'NYK'])
 const POS = ['', 'PG', 'SG', 'SF', 'PF', 'C']
 const CAP = 3
+const WIDE = 900
 // [kolumna, nagłówek, czy przed nią linia]
 const COLS: [number, string, boolean?][] = [
   [4, 'PKT', true], [5, 'ZB'], [6, 'AS'], [7, 'PRZ', true], [8, 'BLK'],
@@ -47,7 +48,20 @@ export default function Board() {
   const [out, setOut] = useState<Set<number>>(new Set())
   const [q, setQ] = useState('')
   const [pos, setPos] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [open, setOpen] = useState<Set<number>>(new Set())
+  const box = useRef<HTMLDivElement>(null)
+  const [wide, setWide] = useState(false)
   const [sort, setSort] = useState<{ i: number; d: 1 | -1 }>({ i: CAP, d: -1 })
+
+  // wąsko: nazwisko, pozycja i CAP, reszta po kliknięciu; szeroko: pełna tabela
+  useLayoutEffect(() => {
+    const el = box.current!, see = () => { if (el.clientWidth) setWide(el.clientWidth >= WIDE) }
+    see()
+    const o = new ResizeObserver(see); o.observe(el)
+    return () => o.disconnect()
+  }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -70,26 +84,49 @@ export default function Board() {
   }, [])
 
   const rows = useMemo(() => {
-    const s = norm(q), { i, d } = sort
+    const s = norm(q), { i, d } = sort, num = (v: string, e: number) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : e }
+    const lo = num(from, -Infinity), hi = num(to, Infinity)
     return PLAYERS.map((_, k) => k)
-      .filter(k => (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)))
+      .filter(k => (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
       .sort((a, b) => {
         if (!i) return PLAYERS[a][0].localeCompare(PLAYERS[b][0], 'pl') * d
+        if (i === 1) return (POS.indexOf(PLAYERS[a][1].split('/')[0]) - POS.indexOf(PLAYERS[b][1].split('/')[0])) * d || (PLAYERS[b][CAP] as number) - (PLAYERS[a][CAP] as number)
         const x = PLAYERS[a][i] as number | null, y = PLAYERS[b][i] as number | null
         return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * d || (PLAYERS[b][4] as number) - (PLAYERS[a][4] as number)
       })
-  }, [q, pos, sort])
+  }, [q, pos, sort, from, to])
   const head = (i: number, t: string, cls = '') => (
-    <button key={i} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i ? -1 : 1 })}>
+    <button key={i} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
       {t}</button>)
 
   return (
-    <div className="plist">
+    <div className="plist" ref={box}>
       <div className="pbar">
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj" aria-label="Szukaj" />
+        <div className="pq">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj" aria-label="Szukaj" />
+          <label className="pcap">CAP
+            <input value={from} onChange={e => setFrom(e.target.value)} inputMode="decimal" placeholder="od" aria-label="CAP od" />–
+            <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" />
+          </label>
+        </div>
         <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'WSZYSCY'}</button>)}</div>
       </div>
-      <div className="pscroll"><div className="ptable">
+      {!wide ? <div className="pscroll">
+        <div className="lhead">{head(0, 'ZAWODNIK', 'l')}{head(1, 'POZ')}{head(CAP, 'CAP')}</div>
+        {rows.map(k => {
+          const p = PLAYERS[k], clubs = p[2].split('/'), club = clubs[clubs.length - 1], on = open.has(k)
+          return (
+            <div key={k} className={'litem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
+              <button className="lrow" aria-expanded={on} onClick={() => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })}>
+                <span className="ln">{p[0]}</span><span className="lp">{p[1]}</span><span className="lc">{fmt(p[CAP], CAP)}</span>
+              </button>
+              {on && <div className="lmore">
+                <div className="lface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')}</span></div>
+                <div className="lstats">{COLS.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i], i)}</span>)}</div>
+              </div>}
+            </div>)
+        })}
+      </div> : <div className="pscroll"><div className="ptable">
         <div className="phead">
           <span className="tm" />{head(0, 'ZAWODNIK', 'l')}{head(CAP, 'CAP', 'cap')}{COLS.map(([i, t, line]) => head(i, t, line ? 'g1' : ''))}
         </div>
@@ -104,8 +141,7 @@ export default function Board() {
               {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
             </div>)
         })}
-        {COLS.map(([i], k) => <i key={i} className="snap" style={{ '--k': k } as CSSProperties} />)}
-      </div></div>
+      </div></div>}
     </div>
   )
 }
