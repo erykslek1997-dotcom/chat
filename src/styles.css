@@ -344,21 +344,70 @@ header .who,header .title{background:transparent}
 /* PC: cała szerokość przeglądarki */
 .app{max-width:none}
 @media (min-width:721px){ .row{max-width:min(82%,640px)} .mebtn{max-width:360px} }
-/* dashboard PC */
+/* PC: jeden pasek u góry; dashboard = trzy kolumny z paskami tej samej wysokości */
 .chatcol,.dcol,.rcol{display:contents}
 .pconly{display:none!important}
 @media (min-width:1100px){
   .cards .pconly{display:flex!important}
-  .app.dash{display:grid;grid-template-columns:minmax(320px,26%) 1fr minmax(340px,28%);grid-template-rows:auto auto 1fr;height:100%}
-  .app.dash>*{grid-column:1/-1}
-  .app.dash>.chatcol,.app.dash>.dcol,.app.dash>.rcol{display:flex;flex-direction:column;min-height:0;min-width:0;grid-row:3;overflow:hidden}
+  .app{--bar:48px;--row:34px;--t:'IBM Plex Sans Condensed',system-ui,sans-serif;position:relative}
+  .app>header{height:52px;padding:0 12px;justify-content:flex-end;flex-shrink:0}
+  .app>header .mebtn{flex:0 1 auto;order:3}.app>header .ghost{order:1}
+  .app>.cards{position:absolute;top:0;left:0;height:52px;padding:0 4px;gap:0;background:none;border:0;overflow:visible;z-index:2}
+  .app>.cards button,.app>.cards button.on{height:52px;padding:0 14px;border-radius:0;background:none}
+  .app>.cards button.turn{background:var(--me)}
+  .app>.cards .badge{top:6px;right:-2px}
+
+  /* draft */
+  .draft{padding:0;gap:0;overflow:hidden;min-height:0}
+  .draft>.dhead{order:0;height:var(--bar);padding:0 14px!important;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:var(--panel)!important}
+  .draft>.dhead.mine{box-shadow:inset 0 0 0 2px var(--me)!important}
+  .dhead>div:first-child{display:flex;align-items:baseline;gap:10px;min-width:0;white-space:nowrap}.dhead small{overflow:hidden;text-overflow:ellipsis}
+  .dhead .now{gap:14px;white-space:nowrap;flex-shrink:0}
+  .draft>.fill{order:0;margin:8px 14px}
+  .draft>.board{order:1;flex:0 1 auto;min-height:120px;max-height:none;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important}
+  .board table{font:500 14px var(--t)!important}
+  .board th,.board td{height:var(--row);padding:0 10px!important}
+  .board thead th{height:30px;font-size:12px!important;font-weight:600!important;letter-spacing:.03em}
+  .board th.pos{font-weight:700;border-right-color:#33363f!important}
+  .board tbody th.pos small{display:inline;float:right;margin-left:16px;font-size:12px;line-height:20px;font-weight:500}
+  .board td.lp{text-align:right;padding-right:6px!important;border-right:0!important}.board td.lp,.board td.at{font-size:12px!important}
+  .board thead th:nth-child(3n+2){text-align:right;padding-right:6px!important}
+  .board td.pl,.board td.at{border-right:0!important}.board td.at{border-right:1px solid #33363f!important}
+  .board thead th:not(.pos){border-right:0!important}.board thead th:nth-child(3n+1):not(.pos){border-right:1px solid #33363f!important}
+  .draft>.wish,.draft>.dadmin{order:2;border:0;border-radius:0;background:var(--bg);padding:14px;overflow:auto;flex:1 0 340px;min-height:0}
+  .wish>*,.dadmin>*{flex-shrink:0}.wish textarea{flex:1 1 140px;min-height:120px;resize:none}
+  .draft{position:relative}
+  .draft>.dsel{position:absolute;right:14px;bottom:14px;width:auto;max-width:50%;height:36px;padding:0 10px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;font:500 14px var(--t);z-index:1}
+  .draft>.dtabs{order:4;margin-top:auto;height:64px;padding:0 14px;align-items:center;border-top:1px solid var(--line)}
+
+  /* składy */
+  .subtabs{height:var(--bar);padding:0 4px;gap:0;align-items:stretch;background:var(--panel)!important}
+  .subtabs button,.subtabs button.on{border-radius:0!important;background:none!important;padding:0 12px;font-weight:600}
+  .rot{padding:0}.rot>*{flex-shrink:0}
+  .rot .muted:empty{display:none}.rot .muted{margin:0;padding:8px 14px;text-align:left}
+  .rot .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(47px,1fr));gap:0;padding:0;border-bottom:1px solid var(--line);overflow:visible}
+  .rot .chips button,.rot .chips button.on{width:auto;height:36px;padding:0;border:0!important;border-radius:0!important;background:none!important;font:600 14px var(--t)}
+  .rot .chips button.on{box-shadow:inset 0 -2px 0 var(--text)!important}
+  .rot .grid{padding:0}.rtab{border:0;border-radius:0;border-bottom:1px solid var(--line)}
+  .rtab th,.rtab td{height:var(--row);border-width:0 0 1px!important}
+  .rtab th.rn{width:48px;font:600 13px var(--t)}.rtab thead th{font:600 12px var(--t);letter-spacing:.03em;text-transform:uppercase;height:30px}
+  .rtab input,.rtab textarea.rline{height:33px;padding:0 10px;font:500 15px/33px var(--t)}.rtab textarea.rline{height:auto;padding:0 10px;display:block}
+  .rtab td.min{width:72px;font-variant-numeric:tabular-nums}.rtab td.min input,.rtab td.min.sum{padding:0 14px!important;text-align:right}.rtab thead th:last-child:not(:nth-child(2)){text-align:right;padding-right:14px}
+  .rtab tfoot td{padding:0 10px!important;font:700 15px var(--t)}
+  .rhead{margin:0;height:var(--bar);display:flex;align-items:flex-end;padding:0 14px 8px;border-bottom:1px solid var(--line);font:600 12px var(--t)}
+
+  .app.dash{display:grid;grid-template-columns:clamp(320px,26%,420px) minmax(0,1fr) 384px;grid-template-rows:auto minmax(0,1fr);height:100%}
+  .app.dash>header{grid-column:1/-1}
+  .app.dash>.chatcol,.app.dash>.dcol,.app.dash>.rcol{display:flex;flex-direction:column;min-height:0;min-width:0;grid-row:2;overflow:hidden}
   .app.dash>.chatcol{grid-column:1;border-right:1px solid var(--line)}
-  .app.dash>.dcol{grid-column:2;overflow:auto}
-  .app.dash>.rcol{grid-column:3;border-left:1px solid var(--line);overflow:auto}
+  .app.dash>.dcol{grid-column:2}
+  .app.dash>.rcol{grid-column:3;border-left:1px solid var(--line)}
   .app.dash .chatcol main{flex:1;min-height:0}
-  .app.dash .dcol .draft{height:auto}
-  .app.dash .rcol .rosters{height:auto}
   .app.dash .row{max-width:88%}
+  .app.dash .pinbar{height:var(--bar);flex-shrink:0;padding:0 14px}
+  .app.dash .pinbar small{display:none}.app.dash .pinbar>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app.dash .compose{height:64px;padding:0 10px;align-items:center;flex-shrink:0;box-sizing:border-box}
+  .app.dash .compose button{height:44px;width:44px}.app.dash .compose>*{max-height:44px}
 }
 /* BOARD: lista graczy; na telefonie klub, nazwisko i CAP stoją w miejscu, statystyki przesuwa się w bok */
 .plist{--f:'IBM Plex Sans Condensed',system-ui,sans-serif;--l:54px;--n:116px;--cap:56px;--w:48px;--bg1:#0c0d10;--bg2:#1b1f28;flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg1);font-family:var(--f)}
