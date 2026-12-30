@@ -541,3 +541,21 @@ header .who,header .title{background:transparent}
   .app.dash .rcol .rot .chips button,.app.dash .rcol .rot .chips button.on{width:calc(var(--fs)*2.75)}
   .app.dash .rtab thead th,.app.dash .rhead,.app.dash .board thead th{line-height:1;overflow:hidden}
 }
+/* tabele skalują się do własnego okna: wiersze wypełniają wysokość, litery pilnują też szerokości */
+@media (min-width:1100px){
+  .app.dash .board,.app.dash .pscroll,.app.dash .rot,.app.dash .chatcol main,.app.dash .grid{scrollbar-width:thin;scrollbar-color:#3a3d46 transparent}
+  .app.dash>.dcol{container:draft/size}
+  .app.dash>.dcol>.draft{--row:clamp(22px,calc((100cqh - 158px)/var(--teams,16)),72px)}
+}
+@media (min-width:1700px) and (min-height:860px){
+  .app.dash>.dcol>.draft{--row:clamp(22px,calc((100cqh - 138px)/var(--teams,16)),72px);--fs:clamp(11px,min(calc(var(--row)*.46),max(13px,1.35cqw)),24px)}
+  .app.dash:not(.fitb)>.rcol{container:sklady/size}
+  .app.dash:not(.fitb)>.rcol>.rosters{--row:clamp(22px,calc((100cqh - 206px)/var(--sall,15)),90px);--fs:clamp(11px,min(calc(var(--row)*.46),4cqw),24px)}
+}
+@media (min-width:1700px) and (min-height:860px){@container sklady (min-width:760px){
+  .app.dash:not(.fitb)>.rcol>.rosters{--row:clamp(22px,calc((100cqh - 90px)/var(--shalf,5)),170px);--fs:clamp(11px,min(calc(var(--row)*.46),max(13px,1.6cqw)),30px)}
+}}
+/* BOARD w szerokim oknie dashboardu: szukanie i pozycje w jednym pasku */
+@media (min-width:1100px){@container (min-width:900px){
+  .app.dash .pbar{background:var(--panel);padding:0}.app.dash .ppos{border:0}.app.dash .ppos button{height:48px}
+}}
