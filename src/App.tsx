@@ -341,7 +341,8 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
     const vis = () => {
       if (document.hidden) return
       check()
-      if (ch?.state !== 'joined') connect(); else loadAll()
+      if (ch?.state !== 'joined') connect()
+      loadAll() // zaległe od razu, bez czekania na połączenie
     }
     document.addEventListener('visibilitychange', vis)
     window.addEventListener('online', vis)

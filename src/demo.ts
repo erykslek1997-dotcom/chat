@@ -11,13 +11,8 @@ if (DEMO) {
   P.removeItem = function (k) { ri.call(this, 'demo:' + k) }
   const ME = 3, MY_ALIAS = 3333
   const now = Date.now(), T = (min: number) => new Date(now - min * 60e3).toISOString()
-  const names = [
-    { alias: MY_ALIAS, nick: 'LeShwarma', avatar: null },
-    { alias: 1737, nick: 'Kobeef', avatar: null },
-    { alias: 4800, nick: 'Trae-misu', avatar: null },
-    { alias: 5395, nick: 'Barszczley', avatar: null },
-    { alias: 7227, nick: 'Gnocchić', avatar: null },
-  ]
+  const names = ['LeShwarma', 'Kobeef', 'Trae-misu', 'Barszczley', 'Gnocchić', "Shaq'shuka", 'DeAndrut', 'Makaronen', 'DeRogal', 'Czomberlain', 'McGravy', 'BigMacHale', 'Ayranas', 'Karmel-Pope', 'Cutlet', 'Schabonis']
+    .map((nick, i) => ({ alias: i ? [1737, 4800, 5395, 7227][i - 1] || 8000 + i : MY_ALIAS, nick, avatar: null as string | null }))
   let mid = 20
   const msgs: any[] = [
     { id: 1, room_id: 'r', team: 4800, ann: false, body: 'Kto bierze Jokicia w pierwszej?', created_at: T(60) },
@@ -25,40 +20,49 @@ if (DEMO) {
     { id: 3, room_id: 'r', team: 1737, ann: false, body: 'Nie ma szans', created_at: T(58), edited_at: T(57) },
     { id: 4, room_id: 'r', team: 5395, ann: false, body: '', deleted: true, created_at: T(50) },
     { id: 5, room_id: 'r', team: 0, ann: true, body: 'To jest wersja DEMO — nic tu się nie zapisuje na serio. Rozejrzyj się!', created_at: T(45), pinned: true, pinned_by: 0 },
-    { id: 6, room_id: 'r', team: 0, ann: false, sys: true, body: 'Pick 13 · Jason Kidd 01-03 — teraz wybiera #2', created_at: T(12) },
+    { id: 6, room_id: 'r', team: 0, ann: false, sys: true, body: '', created_at: T(12) },
     { id: 7, room_id: 'r', team: 7227, ann: false, body: 'no i poszedł', created_at: T(9), reply_to: 1 },
     { id: 8, room_id: 'r', team: 7227, ann: false, body: 'skill issue', created_at: T(8) },
     { id: 9, room_id: 'r', team: 1737, ann: false, body: '#3 śpi? 🗿', created_at: T(2) },
   ]
   const reacs: any[] = [{ message_id: 3, team: 4800, emoji: '😂' }, { message_id: 3, team: 7227, emoji: '😂' }, { message_id: 8, team: 1737, emoji: '💯' }]
-  const TEAMS = 6, ROUNDS = 9
-  const teamOf = (k: number) => { const r = Math.floor((k - 1) / TEAMS), i = (k - 1) % TEAMS; return r % 2 ? TEAMS - i : i + 1 }
-  const pool = ['Tracy McGrady 01-03', "Shaquille O'Neal 99-01", 'Magic Johnson 86-88', 'Vince Carter 00-02', 'Deron Williams 07-09', 'Kawhi Leonard 15-17',
-    'Karl Malone 97-99', 'Gilbert Arenas 05-07', 'Ron Artest 03-05', 'Hakeem Olajuwon 93-95', 'Manu Ginobili 05-07', 'Giannis Antetokounmpo 22-24', 'Jason Kidd 01-03']
-  const picks: any[] = pool.map((p, i) => ({ draft_id: 1, no: i + 1, team: teamOf(i + 1), player: p, skipped: false, from_list: i === 10, at: T(60 - i * 4) }))
-  const draft: any = { id: 1, name: 'Demo', teams: TEAMS, rounds: ROUNDS, mode: 'abab', clock: 3600, inc: 30, status: 'live', cur: 14, turn_at: new Date().toISOString(), created_at: T(70), rot_lock: null }
-  const clock = Array.from({ length: TEAMS }, (_, i) => ({ team: i + 1, left_sec: [1800, 2410, 2600, 3100, 900, 2700][i] }))
-  const rots: any[] = [
-    ...[['Magic Johnson 86-88', 3.1], ['Manu Ginobili 05-07', 1.6], ['Ron Artest 03-05', 1.2], ['Karl Malone 97-99', 2.8], ['Hakeem Olajuwon 93-95', 3.4]]
-      .map(([p, c], i) => ({ draft_id: 1, team: ME, idx: 20 + i, player: p, minutes: null, cap: c, at: T(30) })),
-    ...[['M. Johnson', 36], ['M. Ginobili', 12], ['M. Ginobili', 22], ['M. Johnson', 12], ['M. Johnson', 0]].slice(0, 2)
-      .map(([p, m], i) => ({ draft_id: 1, team: ME, idx: i, player: p, minutes: m, cap: null, at: T(30) })),
-  ]
+  // draft jak prawdziwy (16 drużyn, 9 rund, ABBA), ale gracze losowani na ślepo i za każdym razem inaczej — żadnych podpowiedzi
+  const TEAMS = 16, ROUNDS = 9, START = 44
+  const teamOf = (k: number) => { const r = Math.floor((k - 1) / TEAMS), i = (k - 1) % TEAMS; return r % 4 === 0 || r % 4 === 3 ? i + 1 : TEAMS - i }
+  let pool: { name: string; cap: number | null }[] = []
+  const free = () => pool.filter(p => !picks.some(x => x.player === p.name))
+  const picks: any[] = [], rots: any[] = []
+  const draft: any = { id: 1, name: 'Demo', teams: TEAMS, rounds: ROUNDS, mode: 'abba', clock: 3600, inc: 30, status: 'live', cur: START, turn_at: new Date().toISOString(), created_at: T(200), rot_lock: null }
+  const clock = Array.from({ length: TEAMS }, (_, i) => ({ team: i + 1, left_sec: 900 + (i * 733) % 2600 }))
+  const shuffle = <X,>(a: X[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+  let wish: string[] = []
+  const ready = import('./players').then(({ PLAYERS }) => {
+    pool = shuffle(PLAYERS.map(p => ({ name: p[0], cap: p[3] as number | null })))
+    for (let k = 1; k < START; k++) picks.push({ draft_id: 1, no: k, team: teamOf(k), player: pool[k - 1].name, skipped: false, from_list: k % 11 === 0, at: T((START - k) * 4) })
+    // składy i rotacje też bez sensu: pozycje i minuty z losowania
+    for (let t = 1; t <= TEAMS; t++) {
+      const mine = shuffle(picks.filter(p => p.team === t)), slots = shuffle([0, 1, 2, 3, 4])
+      mine.forEach((p, i) => rots.push({ draft_id: 1, team: t, idx: 20 + slots[i], player: p.player, minutes: null, cap: pool.find(x => x.name === p.player)?.cap ?? 0.5, at: T(30) }))
+      if (mine[1]) { const m = Math.floor(Math.random() * 49), sh = (n: string) => n[0] + '. ' + n.split(' ').slice(1).join(' ')
+        rots.push({ draft_id: 1, team: t, idx: slots[0] * 4, player: sh(mine[0].player), minutes: m, cap: null, at: T(30) }, { draft_id: 1, team: t, idx: slots[0] * 4 + 1, player: sh(mine[1].player), minutes: 48 - m, cap: null, at: T(30) }) }
+    }
+    wish = free().slice(0, 3).map(p => p.name)
+    const sys = msgs.find(m => m.sys); if (sys) sys.body = say(START - 1)
+  })
+  const say = (k: number) => `Pick ${k} · ${picks.find(p => p.no === k)?.player}` + (k < TEAMS * ROUNDS ? ` — teraz wybiera #${teamOf(k + 1)}` : '')
   const sheets = [{ id: 7, name: 'Notatki', pos: 0, nrows: 30, ncols: 8 }]
   const cells: any[] = [{ sheet_id: 7, r: 0, c: 0, v: 'Arkusz admina — każdy może tu pisać' }]
-  let wish: string[] = ['Larry Bird 84-86', 'Kevin Garnett 03-05']
 
   const refresh = () => setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), 50)
   const advance = () => { draft.cur++; draft.turn_at = new Date().toISOString(); if (draft.cur > TEAMS * ROUNDS) draft.status = 'done' }
   // reszta drużyn "wybiera" sama, żeby demo żyło
   setInterval(() => {
-    if (draft.status !== 'live' || teamOf(draft.cur) === ME) return
-    const p = ['Steve Nash 05-07', 'Paul Pierce 01-03', 'Chris Paul 07-09', 'Dirk Nowitzki 05-07', 'Allen Iverson 00-02', 'Ray Allen 00-02', 'Tim Duncan 01-03', 'Dwyane Wade 08-10', 'Pau Gasol 08-10', 'Kevin Love 11-13', 'Rasheed Wallace 03-05', 'Andrei Kirilenko 03-05']
-      .find(x => !picks.some(y => y.player === x)) || 'Ktoś ' + draft.cur
-    picks.push({ draft_id: 1, no: draft.cur, team: teamOf(draft.cur), player: p, skipped: false, from_list: false, at: new Date().toISOString() })
-    msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: `Pick ${draft.cur} · ${p}`, created_at: new Date().toISOString() })
+    if (draft.status !== 'live' || teamOf(draft.cur) === ME || !pool.length) return
+    const f = free(), k = draft.cur
+    picks.push({ draft_id: 1, no: k, team: teamOf(k), player: f.length ? f[Math.floor(Math.random() * f.length)].name : 'Ktoś ' + k, skipped: false, from_list: false, at: new Date().toISOString() })
+    msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: say(k), created_at: new Date().toISOString() })
     advance(); refresh()
-  }, 15000)
+  }, 6000)
 
   const rpc = (name: string, a: any): any => {
     switch (name) {
@@ -74,7 +78,7 @@ if (DEMO) {
       case 'draft_pick': {
         if (teamOf(draft.cur) !== ME) throw new Error('To nie Twoja kolej.')
         picks.push({ draft_id: 1, no: draft.cur, team: ME, player: a.p_player, skipped: false, from_list: false, at: new Date().toISOString() })
-        msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: `Pick ${draft.cur} · ${a.p_player}`, created_at: new Date().toISOString() })
+        msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: say(draft.cur), created_at: new Date().toISOString() })
         advance(); refresh(); return null
       }
       case 'draft_wish_get': return [{ list: wish, auto: false }]
@@ -101,6 +105,7 @@ if (DEMO) {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
     if (!url.hostname.endsWith('supabase.co')) return real(input, init)
+    await ready
     const path = url.pathname
     if (path.startsWith('/auth/v1/')) {
       const user = { id: 'demo', aud: 'authenticated', role: 'authenticated', is_anonymous: true }
