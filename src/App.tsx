@@ -1,11 +1,12 @@
 import { demoPhotos } from './demo'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
 import { teamOf } from './Draft'
 import Rosters from './Rosters'
 import Draft from './Draft'
+const Board = lazy(() => import('./Board'))
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
 type Me = { team: number } | null // 0 = admin, -1 = właściciel
@@ -581,7 +582,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       </nav>
       {(page === 'picks' || dash) && <div className="dcol"><Draft me={team} /></div>}
       {(page === 'roster' || dash) && <div className="rcol"><Rosters me={team} /></div>}
-      {page === 'board' && <div className="center muted soon">🏀 BOARD — lista dostępnych graczy pojawi się tu wkrótce.</div>}
+      {page === 'board' && <Suspense fallback={null}><Board /></Suspense>}
       {showChat && <div className="chatcol">
       {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
