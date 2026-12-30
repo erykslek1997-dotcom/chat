@@ -769,6 +769,7 @@ function Admin({ onClose }: { onClose: () => void }) {
     setPw((p || []) as any)
   }
   useEffect(() => { load() }, [])
+  const label = (n: number) => `#${n} ${names.find(x => x.n === n)?.nick || ''}` // numer z draftu i nazwa z czatu
   const call = async (fn: string, args?: object, ask?: string) => {
     if (ask && !await ui.confirm(ask)) return
     const { error } = await sb.rpc(fn, args); if (error) ui.alert(error.message); await load()
@@ -805,8 +806,8 @@ function Admin({ onClose }: { onClose: () => void }) {
       <section>
         <h3>Hasła</h3>
         <button onClick={() => setShow(s => !s)}>{show ? 'Ukryj' : 'Pokaż'} hasła</button>
-        {show && <div className="pw">{pw.map((x, i) => <div key={i}><span>{x.n ? who(x.n) : '•'}</span><code>{x.pass}</code><CopyLink pass={x.pass} />
-          {x.n && !st?.anon && <button className="ghost danger" title="Nowe hasło tego zespołu" onClick={() => call('admin_team_pass', { p_team: x.n }, `Nowe hasło dla ${who(x.n!)}? Jego urządzenia zostaną wylogowane, stary link przestanie działać.`)}>↻</button>}</div>)}</div>}
+        {show && <div className="pw">{pw.map((x, i) => <div key={i}><span>{x.n ? label(x.n) : '•'}</span><code>{x.pass}</code><CopyLink pass={x.pass} />
+          {x.n && !st?.anon && <button className="ghost danger" title="Nowe hasło tego zespołu" onClick={() => call('admin_team_pass', { p_team: x.n }, `Nowe hasło dla ${label(x.n!)}? Jego urządzenia zostaną wylogowane, stary link przestanie działać.`)}>↻</button>}</div>)}</div>}
         {show && <p className="muted">🔗 kopiuje link, który loguje od razu — wyślij go zespołowi zamiast hasła.</p>}
         {st?.anon && show && <p className="muted">Kolejność losowa — rozdaj hasła w ciemno.</p>}
         <button className="danger" onClick={() => call('admin_new_passwords', undefined, 'Nowe hasła dla wszystkich? Wszyscy zostaną wylogowani.')}>Nowe hasła</button>
