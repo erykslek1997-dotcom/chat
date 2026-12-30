@@ -6,6 +6,7 @@ import { ui, Dialogs } from './ui'
 import { teamOf } from './Draft'
 import Rosters from './Rosters'
 import Draft from './Draft'
+import { useLayout, Splitters, Arrange } from './Layout'
 const Board = lazy(() => import('./Board'))
 
 type Msg = { id: number; room_id: string; team: number; ann: boolean; body: string; created_at: string; reply_to?: number | null; pinned?: boolean; pinned_by?: number | null; image?: string | null; sys?: boolean; deleted?: boolean; edited_at?: string | null }
@@ -235,10 +236,11 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const [live, setLive] = useState(true)
   // karty u góry: 'chat' | 'picks' | 's<id arkusza>'
   const [page, setPage] = useState<string>(() => { if (matchMedia('(min-width: 1100px)').matches) return 'dash'; try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
-  const go = (p: string) => { setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
+  const go = (p: string) => { setArrange(false); setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
   const wide = () => matchMedia('(min-width: 1100px)').matches
   const [side, setSide] = useState<'board' | 'roster'>(() => { try { return localStorage.getItem('czat.side') === 'roster' ? 'roster' : 'board' } catch { return 'board' } }) // prawa kolumna dashboardu na laptopie
   const goSide = (k: 'board' | 'roster') => { setSide(k); try { localStorage.setItem('czat.side', k) } catch {} }
+  const layout = useLayout(), [arrange, setArrange] = useState(false)
   const dash = page === 'dash', showChat = page === 'chat' || dash
   useEffect(() => { const f = () => { if (page === 'dash' && !wide()) setPage('chat') }; f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [page])
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -347,6 +349,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   }, [])
 
   useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
+  useEffect(() => { if (dash && atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [layout.lay]) // po zmianie układu czat zostaje na dole
 
   // nowe wiadomości, gdy karta jest w tle: tytuł miga, ikonka z kropką
   const [away, setAway] = useState(0)
@@ -568,7 +571,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   }
 
   return (
-    <div className={'app' + (dash ? ' dash side-' + side : '')}>
+    <div className={'app' + (dash ? ' dash side-' + side + layout.cls : '')} style={dash ? layout.style : undefined}>
       <InAppBar />
       <header>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
@@ -582,6 +585,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}>SKŁADY<Badge v={n('roster')} /></button>
         <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}>BOARD</button>
       </nav>
+      {dash && (arrange ? <Arrange l={layout} onDone={() => setArrange(false)} /> : <Splitters l={layout} />)}
       {(page === 'picks' || dash) && <div className="dcol"><Draft me={team} /></div>}
       {dash && <nav className="side">{([['board', 'BOARD'], ['roster', 'SKŁADY']] as const).map(([k, t]) => <button key={k} className={side === k ? 'on' : ''} onClick={() => goSide(k)}>{t}</button>)}</nav>}
       {(page === 'board' || dash) && <div className="bcol"><Suspense fallback={null}><Board /></Suspense></div>}
@@ -645,6 +649,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
       {sheet === 'menu' && (
         <Sheet onClose={() => setSheet('')} title="Menu">
           {!admin && <button className="item" onClick={() => setSheet('profile')}><span><b>Mój profil</b><small>{who(me)}</small></span></button>}
+          {dash && <button className="item" onClick={() => { setSheet(''); setArrange(true) }}><span><b>Ułóż dashboard</b><small>Zamień okna miejscami</small></span></button>}
           <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={async () => { if (await ui.confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>

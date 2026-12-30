@@ -84,6 +84,13 @@ export default function Draft({ me }: { me: number }) {
   const curNo = d && d.status !== 'done' && d.status !== 'setup' ? d.cur : 0
   const [font, setFont] = useState(false) // szerokości kolumn są pewne dopiero po wczytaniu czcionki i picków
   useEffect(() => { document.fonts.load("500 14px 'IBM Plex Sans Condensed'").catch(() => {}).then(() => setFont(true)) }, [])
+  const [size, setSize] = useState(0) // zmiana rozmiaru okna z tabelą też ustawia ją na bieżącym picku
+  useEffect(() => {
+    const el = boardRef.current; if (!el) return
+    let w = el.clientWidth, h = el.clientHeight, t: number | undefined
+    const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) + Math.abs(el.clientHeight - h) < 2) return; w = el.clientWidth; h = el.clientHeight; clearTimeout(t); t = window.setTimeout(() => { shown.current = ''; setSize(x => x + 1) }, 80) })
+    ro.observe(el); return () => { ro.disconnect(); clearTimeout(t) }
+  }, [d?.id])
   const ready = font && (curNo < 2 || picks.length > 0)
   useEffect(() => {
     const el = boardRef.current; if (!el || !d || !curNo || !ready) return
@@ -102,7 +109,7 @@ export default function Draft({ me }: { me: number }) {
       else if (row.offsetTop + row.offsetHeight > top + el.clientHeight) top = row.offsetTop + row.offsetHeight - el.clientHeight
     }
     el.scrollTo({ left, top, behavior: first ? 'auto' : 'smooth' })
-  }, [d?.id, curNo, ready])
+  }, [d?.id, curNo, ready, size])
 
   const pick = async (e: React.FormEvent) => {
     e.preventDefault(); if (!d || !txt.trim()) return

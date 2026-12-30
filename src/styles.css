@@ -344,6 +344,7 @@ header .who,header .title{background:transparent}
 /* PC: cała szerokość przeglądarki */
 .app{max-width:none}
 @media (min-width:721px){ .row{max-width:min(82%,640px)} .mebtn{max-width:360px} }
+.board thead th.pos{z-index:3}
 /* PC: jeden pasek u góry; dashboard = trzy kolumny z paskami tej samej wysokości */
 .chatcol,.dcol,.rcol,.bcol{display:contents}
 .side{display:none}
@@ -386,7 +387,7 @@ header .who,header .title{background:transparent}
   .subtabs button,.subtabs button.on{border-radius:0!important;background:none!important;padding:0 12px;font-weight:600}
   .rot{padding:0}.rot>*{flex-shrink:0}
   .rot .muted:empty{display:none}.rot .muted{margin:0;padding:8px 14px;text-align:left}
-  .rot .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(47px,1fr));gap:0;padding:0;border-bottom:1px solid var(--line);overflow:visible}
+  .rot .chips{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:0;padding:0;border-bottom:1px solid var(--line);overflow:visible}
   .rot .chips button,.rot .chips button.on{width:auto;height:36px;padding:0;border:0!important;border-radius:0!important;background:none!important;font:600 14px var(--t)}
   .rot .chips button.on{box-shadow:inset 0 -2px 0 var(--text)!important}
   .rot .grid{padding:0}.rtab{border:0;border-radius:0;border-bottom:1px solid var(--line)}
@@ -397,12 +398,18 @@ header .who,header .title{background:transparent}
   .rtab tfoot td{padding:0 10px!important;font:700 15px var(--t)}
   .rhead{margin:0;height:var(--bar);display:flex;align-items:flex-end;padding:0 14px 8px;border-bottom:1px solid var(--line);font:600 12px var(--t)}
 
-  .app.dash{display:grid;grid-template-columns:clamp(320px,26%,420px) minmax(0,1fr) 384px;grid-template-rows:auto var(--bar) minmax(0,1fr);height:100%}
-  .app.dash>header{grid-column:1/-1}
-  .app.dash>.chatcol,.app.dash>.dcol,.app.dash>.rcol,.app.dash>.bcol{display:flex;flex-direction:column;min-height:0;min-width:0;grid-row:2/-1;overflow:hidden}
-  .app.dash>.chatcol{grid-column:1;border-right:1px solid var(--line)}
-  .app.dash>.dcol{grid-column:2}
-  .app.dash>.rcol,.app.dash>.bcol{grid-column:3;border-left:1px solid var(--line)}
+  .app.dash{display:grid;gap:1px;background:var(--line);grid-template-columns:var(--L,clamp(320px,26%,420px)) minmax(0,1fr) var(--R,384px);grid-template-rows:auto var(--bar) minmax(0,1fr);height:100%}
+  .app.dash>header{grid-column:1/-1;grid-row:1;border-bottom:0}
+  .app.dash>.chatcol,.app.dash>.dcol,.app.dash>.rcol,.app.dash>.bcol{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--bg)}
+  .app.dash>.chatcol{grid-column:var(--chat-c);grid-row:var(--chat-r)}
+  .app.dash>.dcol{grid-column:var(--draft-c);grid-row:var(--draft-r)}
+  .app.dash>.rcol{container:sklady/inline-size}.app.dash .rosters{flex:1;min-height:0}
+  .split{z-index:4;touch-action:none}.split.on,.split:hover{background:#3b6cf640}
+  .split.sl,.split.sr{grid-row:2/-1;width:9px;cursor:col-resize}.split.sl{grid-column:1;justify-self:end;margin-right:-5px}.split.sr{grid-column:3;justify-self:start;margin-left:-5px}
+  .split.sb{grid-column:2;grid-row:3;align-self:start;height:9px;margin-top:-5px;cursor:row-resize}
+  .win{z-index:6;display:flex;align-items:center;justify-content:center;background:#121317e6;border:1px solid var(--line);font:600 20px var(--t);letter-spacing:.06em;color:var(--muted);cursor:grab;user-select:none;touch-action:none}
+  .win.from{z-index:8;cursor:grabbing;background:#1c1f27f2;color:var(--text);border-color:var(--me)}.win.to{background:#1c2540;color:transparent;border-color:var(--me)}
+  .arrbar{grid-column:1/-1;grid-row:1;z-index:9;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--panel);font-size:14px}.arrbar span{flex:1}.arrbar button{height:34px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:600}
   .app.dash .pbar input{background:var(--panel);border-color:var(--line)}
   .app.dash .chatcol main{flex:1;min-height:0}
   .app.dash .row{max-width:88%}
@@ -413,10 +420,10 @@ header .who,header .title{background:transparent}
 }
 /* laptop (albo niski ekran): prawa kolumna przełączana; duży ekran: składy pod draftem, BOARD po prawej */
 @media (min-width:1100px) and (max-width:1699px),(min-width:1700px) and (max-height:859px){
-  .app.dash>.side{display:flex;grid-column:3;grid-row:2;background:var(--panel);border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .app.dash>.side{display:flex;grid-column:var(--side-c);grid-row:2;background:var(--panel)}
   .side button{flex:1;background:none;border-radius:0;color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.03em}
   .side button.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--text)}
-  .app.dash>.rcol,.app.dash>.bcol{grid-row:3}
+  .app.dash>.rcol,.app.dash>.bcol{grid-column:var(--side-c);grid-row:3}
   .app.dash.side-board>.rcol,.app.dash.side-roster>.bcol{display:none}
   .app.dash .subtabs{height:36px;background:var(--bg)!important}
 }
@@ -491,12 +498,16 @@ header .who,header .title{background:transparent}
   .app.dash .prow .cp{font-size:15px;font-weight:700}.app.dash .prow .num{font-size:14px;color:var(--text);border:0}
 }
 @media (min-width:1700px) and (min-height:860px){
-  .app.dash{--row:32px;grid-template-columns:360px minmax(0,1fr) 490px;grid-template-rows:auto minmax(0,1fr) auto}
-  .app.dash>.dcol{grid-row:2}
-  .app.dash>.bcol{grid-column:3;grid-row:2/-1}
-  .app.dash>.rcol{grid-column:2;grid-row:3;border-left:0;border-top:1px solid var(--line);max-height:46vh}
+  .app.dash{--row:32px;grid-template-columns:var(--L,360px) minmax(0,1fr) var(--R,490px);grid-template-rows:auto minmax(0,1fr) var(--B)}
+  .app.dash>.bcol{grid-column:var(--board-c);grid-row:var(--board-r)}
+  .app.dash>.rcol{grid-column:var(--roster-c);grid-row:var(--roster-r)}
   .app.dash .dtabs{height:44px}.app.dash .bcol .plist>*{--n:174px}.app.dash .dtabs button{height:32px}.app.dash .draft>.dsel{bottom:6px;height:32px}
-  .app.dash .rcol .rosters{position:relative;flex:0 1 auto}.app.dash .rcol .sheet1{flex:none;height:230px}
+  .app.dash.fitb .rcol .sheet1{flex:none;height:230px}
+  .app.dash .rcol .rtab input{height:31px}.app.dash .rcol .rtab textarea.rline{line-height:31px}
+}
+/* składy w szerokim oknie: piątka, ławka i rotacja obok siebie */
+@media (min-width:1100px){@container sklady (min-width:760px){
+  .app.dash .rcol .rosters{position:relative}
   /* numery drużyn w pasku z zakładkami */
   .app.dash .rcol .rot .chips{position:absolute;top:0;right:0;display:flex;height:calc(var(--bar) - 1px);border:0;background:var(--panel);max-width:75%;overflow-x:auto}
   .app.dash .rcol .rot .chips button,.app.dash .rcol .rot .chips button.on{width:40px;height:100%}
@@ -510,6 +521,5 @@ header .who,header .title{background:transparent}
   .app.dash .rcol .squad .rtab tr{display:grid;grid-template-columns:48px minmax(0,1fr) 72px}.app.dash .rcol .squad .rtab thead tr{grid-column:1/-1}
   .app.dash .rcol .squad .rtab th,.app.dash .rcol .squad .rtab td{display:flex;align-items:center;height:auto;border-top:0!important}
   .app.dash .rcol .squad .rtab th.rn{justify-content:center}.app.dash .rcol .squad .rtab td.min{width:auto;justify-content:flex-end}.app.dash .rcol .squad .rtab thead th:last-child{justify-content:flex-end}
-  .app.dash .rcol .rtab input{height:31px}.app.dash .rcol .rtab textarea.rline{line-height:31px}
   .app.dash .rcol .rtab{border-bottom:0}
-}
+}}

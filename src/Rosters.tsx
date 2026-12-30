@@ -79,7 +79,7 @@ const enter = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.target as HTML
 export const short = (n: string) => { const w = n.replace(/\s*\*?\s*\d{2}\s*-\s*\d{1,2}\s*$/, '').trim().split(/\s+/); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0] }
 
 function Chips({ d, team, setTeam, me }: { d: D; team: number; setTeam: (t: number) => void; me: number }) {
-  return <div className="chips">{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
+  return <div className="chips" style={{ '--cols': d.teams > 10 ? Math.ceil(d.teams / 2) : d.teams } as React.CSSProperties}>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
     <button key={t} className={(t === team ? 'on' : '') + (t === me ? ' me' : '')} onClick={() => setTeam(t)}>#{t}</button>))}</div>
 }
 function LockInfo({ d }: { d: D }) {
