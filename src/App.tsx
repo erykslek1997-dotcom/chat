@@ -237,6 +237,8 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   const [page, setPage] = useState<string>(() => { if (matchMedia('(min-width: 1100px)').matches) return 'dash'; try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
   const go = (p: string) => { setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
   const wide = () => matchMedia('(min-width: 1100px)').matches
+  const [side, setSide] = useState<'board' | 'roster'>(() => { try { return localStorage.getItem('czat.side') === 'roster' ? 'roster' : 'board' } catch { return 'board' } }) // prawa kolumna dashboardu na laptopie
+  const goSide = (k: 'board' | 'roster') => { setSide(k); try { localStorage.setItem('czat.side', k) } catch {} }
   const dash = page === 'dash', showChat = page === 'chat' || dash
   useEffect(() => { const f = () => { if (page === 'dash' && !wide()) setPage('chat') }; f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [page])
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -566,7 +568,7 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
   }
 
   return (
-    <div className={'app' + (dash ? ' dash' : '')}>
+    <div className={'app' + (dash ? ' dash side-' + side : '')}>
       <InAppBar />
       <header>
         <button className="mebtn" onClick={() => setSheet(admin ? 'menu' : 'profile')}>{!live && <span className="off" title="łączenie…" />}<Av t={me} s={26} /><span className="nm">{who(me)}</span></button>
@@ -581,8 +583,9 @@ function ChatInner({ me, team, reloadNames, onOut, onKicked }: { me: number; tea
         <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}>BOARD</button>
       </nav>
       {(page === 'picks' || dash) && <div className="dcol"><Draft me={team} /></div>}
+      {dash && <nav className="side">{([['board', 'BOARD'], ['roster', 'SKŁADY']] as const).map(([k, t]) => <button key={k} className={side === k ? 'on' : ''} onClick={() => goSide(k)}>{t}</button>)}</nav>}
+      {(page === 'board' || dash) && <div className="bcol"><Suspense fallback={null}><Board /></Suspense></div>}
       {(page === 'roster' || dash) && <div className="rcol"><Rosters me={team} /></div>}
-      {page === 'board' && <Suspense fallback={null}><Board /></Suspense>}
       {showChat && <div className="chatcol">
       {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
