@@ -411,18 +411,14 @@ header .who,header .title{background:transparent}
   .app.dash .compose{height:64px;padding:0 10px;align-items:center;flex-shrink:0;box-sizing:border-box}
   .app.dash .compose button{height:44px;width:44px}.app.dash .compose>*{max-height:44px}
 }
-/* laptop: prawa kolumna przełączana; duży ekran: BOARD i składy obok siebie */
-@media (min-width:1100px) and (max-width:1699px){
+/* laptop (albo niski ekran): prawa kolumna przełączana; duży ekran: składy pod draftem, BOARD po prawej */
+@media (min-width:1100px) and (max-width:1699px),(min-width:1700px) and (max-height:859px){
   .app.dash>.side{display:flex;grid-column:3;grid-row:2;background:var(--panel);border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
   .side button{flex:1;background:none;border-radius:0;color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.03em}
   .side button.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--text)}
   .app.dash>.rcol,.app.dash>.bcol{grid-row:3}
   .app.dash.side-board>.rcol,.app.dash.side-roster>.bcol{display:none}
   .app.dash .subtabs{height:36px;background:var(--bg)!important}
-}
-@media (min-width:1700px){
-  .app.dash{grid-template-columns:360px minmax(0,1fr) 384px 384px}
-  .app.dash>.rcol{grid-column:4}
 }
 /* BOARD: lista graczy; na telefonie klub, nazwisko i CAP stoją w miejscu, statystyki przesuwa się w bok */
 .plist{--f:'IBM Plex Sans Condensed',system-ui,sans-serif;container-type:inline-size;flex:1;min-height:0;display:flex;flex-direction:column;background:#0c0d10;font-family:var(--f)}
@@ -493,4 +489,27 @@ header .who,header .title{background:transparent}
   .app.dash .phead .l{padding-left:8px}
   .app.dash .plist .phead .cap,.app.dash .prow .cp{background:var(--bg)}
   .app.dash .prow .cp{font-size:15px;font-weight:700}.app.dash .prow .num{font-size:14px;color:var(--text);border:0}
+}
+@media (min-width:1700px) and (min-height:860px){
+  .app.dash{--row:32px;grid-template-columns:360px minmax(0,1fr) 490px;grid-template-rows:auto minmax(0,1fr) auto}
+  .app.dash>.dcol{grid-row:2}
+  .app.dash>.bcol{grid-column:3;grid-row:2/-1}
+  .app.dash>.rcol{grid-column:2;grid-row:3;border-left:0;border-top:1px solid var(--line);max-height:46vh}
+  .app.dash .dtabs{height:44px}.app.dash .bcol .plist>*{--n:174px}.app.dash .dtabs button{height:32px}.app.dash .draft>.dsel{bottom:6px;height:32px}
+  .app.dash .rcol .rosters{position:relative;flex:0 1 auto}.app.dash .rcol .sheet1{flex:none;height:230px}
+  /* numery drużyn w pasku z zakładkami */
+  .app.dash .rcol .rot .chips{position:absolute;top:0;right:0;display:flex;height:calc(var(--bar) - 1px);border:0;background:var(--panel);max-width:75%;overflow-x:auto}
+  .app.dash .rcol .rot .chips button,.app.dash .rcol .rot .chips button.on{width:40px;height:100%}
+  .app.dash .rcol .rot{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:30px auto;overflow:auto}
+  .app.dash .rcol .rot>.muted,.app.dash .rcol .rot>.lockset{grid-column:1/-1;order:9}
+  .app.dash .rcol .squad{grid-column:1;grid-row:1/3}
+  .app.dash .rcol .rhead{grid-column:2;grid-row:1;height:30px;align-items:center;padding:0 14px;background:#18191c;border-left:1px solid #33363f}
+  .app.dash .rcol .rhead+.grid{grid-column:2;grid-row:2;border-left:1px solid #33363f}
+  .app.dash .rcol .squad .rtab{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:30px repeat(var(--half),var(--row));grid-auto-flow:column}
+  .app.dash .rcol .squad .rtab>*{display:contents}
+  .app.dash .rcol .squad .rtab tr{display:grid;grid-template-columns:48px minmax(0,1fr) 72px}.app.dash .rcol .squad .rtab thead tr{grid-column:1/-1}
+  .app.dash .rcol .squad .rtab th,.app.dash .rcol .squad .rtab td{display:flex;align-items:center;height:auto;border-top:0!important}
+  .app.dash .rcol .squad .rtab th.rn{justify-content:center}.app.dash .rcol .squad .rtab td.min{width:auto;justify-content:flex-end}.app.dash .rcol .squad .rtab thead th:last-child{justify-content:flex-end}
+  .app.dash .rcol .rtab input{height:31px}.app.dash .rcol .rtab textarea.rline{line-height:31px}
+  .app.dash .rcol .rtab{border-bottom:0}
 }
