@@ -36,7 +36,17 @@ if (DEMO) {
   const clock = Array.from({ length: TEAMS }, (_, i) => ({ team: i + 1, left_sec: 9000 + (i * 3733) % 19000 }))
   const shuffle = <X,>(a: X[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
   let wish: string[] = []
-  const ready = import('./players').then(({ PLAYERS }) => {
+  let check = (_: string) => ''
+  const ready = Promise.all([import('./players'), import('./Board')]).then(([{ PLAYERS, ROOKIES }, { findPlayer }]) => {
+    // te same zasady co draft_no w bazie
+    check = t => {
+      const name = PLAYERS[findPlayer(t)]?.[0]; if (!name || !pool.some(p => p.name === name)) throw new Error('Nie ma takiego gracza na BOARD. Wpisz imię i nazwisko.')
+      if (picks.some(p => p.player === name)) throw new Error('Ten zawodnik jest już wybrany.')
+      const mine = picks.filter(p => p.team === ME && ROOKIES.has(p.player))
+      if (ROOKIES.has(name) && mine.some(p => p.no <= TEAMS)) throw new Error('Masz rookie z 1. rundy, więc drugiego nie możesz wziąć.')
+      if (ROOKIES.has(name) && mine.length > 1) throw new Error('Masz już dwóch rookie.')
+      return name
+    }
     pool = shuffle(PLAYERS.filter(p => (p[15] as number) >= 35).map(p => ({ name: p[0], cap: p[3] as number | null })))
     for (let k = 1; k < START; k++) picks.push({ draft_id: 1, no: k, team: teamOf(k), player: pool[k - 1].name, skipped: false, from_list: k % 11 === 0, at: T((START - k) * 4) })
     // składy i rotacje też bez sensu: pozycje i minuty z losowania
@@ -77,7 +87,7 @@ if (DEMO) {
       case 'delete_msg': { const m = msgs.find(x => x.id === a.p_id); if (m) { m.deleted = true; m.body = '' } return null }
       case 'draft_pick': {
         if (teamOf(draft.cur) !== ME) throw new Error('To nie Twoja kolej.')
-        picks.push({ draft_id: 1, no: draft.cur, team: ME, player: a.p_player, skipped: false, from_list: false, at: new Date().toISOString() })
+        picks.push({ draft_id: 1, no: draft.cur, team: ME, player: check(a.p_player), skipped: false, from_list: false, at: new Date().toISOString() })
         msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: say(draft.cur), created_at: new Date().toISOString() })
         advance(); refresh(); return null
       }

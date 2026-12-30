@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { sb } from './supabase'
-import { PLAYERS, type P } from './players'
+import { PLAYERS, ROOKIES, type P } from './players'
 
 const COLORS: Record<string, string> = {
   ATL: '#e03a3e', BOS: '#008348', BRK: '#3a3d45', CHO: '#00788c', CHI: '#ce1141', CLE: '#860038', DAL: '#0064b1', DEN: '#4d90cd', DET: '#1d42ba', GSW: '#fdb927',
@@ -119,7 +119,7 @@ export default function Board() {
           return (
             <div key={k} className={'litem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
               <button className="lrow" aria-expanded={on} onClick={() => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })}>
-                <span className="ln">{p[0]}</span><span className="lp">{p[1]}</span><span className="lc">{fmt(p[CAP], CAP)}</span>
+                <span className="ln">{p[0]}{ROOKIES.has(p[0]) && <small>R</small>}</span><span className="lp">{p[1]}</span><span className="lc">{fmt(p[CAP], CAP)}</span>
               </button>
               {on && <div className="lmore">
                 <div className="lface" style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}><Face id={p[16] as number} clubs={clubs} /><span>{clubs.join('/')}</span></div>
@@ -137,7 +137,7 @@ export default function Board() {
           return (
             <div key={k} className={'prow' + (out.has(k) ? ' out' : '')} style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}>
               <Face id={p[16] as number} clubs={clubs} />
-              <span className="pn"><small><span className="fn">{first}</span><span className="meta">{p[1]} · {clubs.join('/')}</span></small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
+              <span className="pn"><small><span className="fn">{first}</span><span className="meta">{p[1]} · {clubs.join('/')}{ROOKIES.has(p[0]) && ' · R'}</span></small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
               <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
               {COLS.map(([i, , line]) => <span key={i} className={'num' + (line ? ' g1' : '')}><i>{fmt(p[i], i)}</i></span>)}
             </div>)

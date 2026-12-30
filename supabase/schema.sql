@@ -425,6 +425,97 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from draft_picks where draft_id = p_id and lower(trim(player)) = lower(trim(p)))
 $$;
 
+-- pula graczy draftu i rookie (pierwszy kontrakt); pusta pula = bez sprawdzania nazwisk
+create table if not exists public.draft_pool (player text primary key, rookie boolean not null default false);
+alter table public.draft_pool enable row level security;
+revoke all on public.draft_pool from anon, authenticated;
+insert into public.draft_pool (player) select unnest(array[
+  'Kobe Bryant', 'Joe Johnson', 'LeBron James', 'Carmelo Anthony', 'Dwight Howard', 'Chris Bosh', 'Chris Paul', 'Kevin Durant', 'Derrick Rose', 'Dwyane Wade', 'Brook Lopez',
+  'DeAndre Jordan', 'Kevin Love', 'LaMarcus Aldridge', 'Marc Gasol', 'Blake Griffin', 'Paul Millsap', 'Paul George', 'Russell Westbrook', 'Enes Kanter', 'Greg Monroe',
+  'Jimmy Butler', 'Kawhi Leonard', 'Kyrie Irving', 'Wesley Matthews', 'Tobias Harris', 'DeMarcus Cousins', 'John Wall', 'James Harden', 'Roy Hibbert', 'David Lee',
+  'Eric Gordon', 'Klay Thompson', 'Chandler Parsons', 'Gordon Hayward', 'Goran Dragic', 'Khris Middleton', 'Draymond Green', 'Tristan Thompson', 'Danilo Gallinari',
+  'Reggie Jackson', 'Andrew Bogut', 'Al Jefferson', 'Brandon Knight', 'Tony Parker', 'Nicolas Batum', 'Nene Hilario', 'Tyson Chandler', 'Ricky Rubio', 'Robin Lopez',
+  'Rudy Gay', 'Ty Lawson', 'Serge Ibaka', 'Al Horford', 'Amir Johnson', 'Derrick Favors', 'Kemba Walker', 'Kyle Lowry', 'Andre Iguodala', 'Stephen Curry', 'Kenneth Faried',
+  'Marcin Gortat', 'Nikola Vucevic', 'Thaddeus Young', 'Jrue Holiday', 'Monta Ellis', 'Luol Deng', 'DeMar DeRozan', 'Danny Green', 'Tiago Splitter', 'Jeff Green',
+  'Anderson Varejao', 'Mike Conley', 'Zach Randolph', 'Rajon Rondo', 'Omer Asik', 'Iman Shumpert', 'Lance Stephenson', 'Kevin Garnett', 'Ryan Anderson', 'Taj Gibson',
+  'Brandon Jennings', 'Dirk Nowitzki', 'Channing Frye', 'Corey Brewer', 'Trevor Ariza', 'Al-Farouq Aminu', 'Arron Afflalo', 'George Hill', 'Jeff Teague', 'Markieff Morris',
+  'O.J. Mayo', 'Ersan Ilyasova', 'Avery Bradley', 'Kosta Koufos', 'Boris Diaw', 'Jose Calderon', 'Pau Gasol', 'Anthony Davis', 'J.J. Redick', 'Kevin Martin', 'Cory Joseph',
+  'Ed Davis', 'Lou Williams', 'Marvin Williams', 'Rodney Stuckey', 'Isaiah Thomas', 'Jae Crowder', 'Aron Baynes', 'Carl Landry', 'Patrick Beverley', 'Jason Thompson',
+  'Patrick Patterson', 'Marco Belinelli', 'Spencer Hawes', 'Gerald Henderson', 'Andrew Wiggins', 'Bradley Beal', 'Courtney Lee', 'Jamal Crawford', 'Karl-Anthony Towns',
+  'Kyle Korver', 'J.J. Hickson', 'Josh McRoberts', 'Mirza Teletovic', 'Nikola Mirotic', 'P.J. Tucker', 'Shaun Livingston', 'Deron Williams', 'Josh Smith', 'Jabari Parker',
+  'Nick Young', 'Tim Duncan', 'Tony Allen', 'Victor Oladipo', 'Zaza Pachulia', 'D''Angelo Russell', 'Dion Waiters', 'Chase Budinger', 'Darren Collison', 'J.R. Smith',
+  'Jonas Jerebko', 'Marcus Morris', 'Timofey Mozgov', 'Trevor Booker', 'Jonas Valanciunas', 'Otto Porter', 'Jahlil Okafor', 'Kris Humphries', 'Kyle Singler',
+  'Alexis Ajinca', 'C.J. Miles', 'Jared Dudley', 'J.J. Barea', 'Jameer Nelson', 'Jason Smith', 'Mario Chalmers', 'Aaron Gordon', 'Cody Zeller', 'Damian Lillard',
+  'Devin Harris', 'Kristaps Porzingis', 'Vince Carter', 'Derrick Williams', 'Ian Mahinmi', 'Jordan Hill', 'Lavoy Allen', 'Nemanja Bjelica', 'Raymond Felton',
+  'Thabo Sefolosha', 'Harrison Barnes', 'Alex Len', 'Kyle O''Quinn', 'Marreese Speights', 'Nick Collison', 'Mario Hezonja', 'Patty Mills', 'Terrence Ross', 'Matt Barnes',
+  'Nerlens Noel', 'Will Barton', 'Bojan Bogdanovic', 'Evan Turner', 'Marcus Smart', 'Paul Pierce', 'Willie Cauley-Stein', 'Andre Drummond', 'Anthony Morrow', 'Mike Scott',
+  'Ben McLemore', 'K.J. McDaniels', 'Austin Rivers', 'Emmanuel Mudiay', 'Julius Randle', 'Meyers Leonard', 'Randy Foye', 'Anthony Tolliver', 'Brandon Bass', 'D.J. Augustin',
+  'Jeremy Lamb', 'Jerryd Bayless', 'Norris Cole', 'Brian Roberts', 'Dante Cunningham', 'John Henson', 'Kentavious Caldwell-Pope', 'Kirk Hinrich', 'Luis Scola',
+  'Maurice Harkless', 'Mike Miller', 'Nik Stauskas', 'Udonis Haslem', 'Bismack Biyombo', 'Darrell Arthur', 'Kevin Seraphin', 'Manu Ginobili', 'Omri Casspi', 'Sonny Weems',
+  'Stanley Johnson', 'Trey Burke', 'Frank Kaminsky', 'Jared Sullinger', 'Noah Vonleh', 'Tyler Zeller', 'C.J. McCollum', 'Elfrid Payton', 'James Johnson', 'Justise Winslow',
+  'Leandro Barbosa', 'Terrence Jones', 'Andrew Nicholson', 'Doug McDermott', 'Michael Carter-Williams', 'Myles Turner', 'Shelvin Mack', 'Donatas Motiejunas',
+  'Evan Fournier', 'Steven Adams', 'Aaron Brooks', 'Beno Udrih', 'Kelly Olynyk', 'Ramon Sessions', 'Steve Blake', 'Trey Lyles', 'Devin Booker', 'Gary Neal', 'Jeremy Lin',
+  'Miles Plumlee', 'Mo Williams', 'Shabazz Muhammad', 'Zach LaVine', 'Cameron Payne', 'Festus Ezeli', 'Giannis Antetokounmpo', 'Joe Ingles', 'Kent Bazemore', 'T.J. Warren',
+  'Adreian Payne', 'Kelly Oubre', 'Dennis Schroder', 'Terry Rozier', 'Joffrey Lauvergne', 'Rashad Vaughn', 'Ryan Kelly', 'Tyler Ennis', 'Gary Harris', 'Jerian Grant',
+  'Lance Thomas', 'Sergey Karasev', 'Andre Miller', 'Charlie Villanueva', 'David West', 'Gorgui Dieng', 'James Jones', 'Jason Terry', 'Kendrick Perkins', 'Rasual Butler',
+  'Richard Jefferson', 'Ronnie Price', 'Shane Larkin', 'Tayshaun Prince', 'Tony Snell', 'Wayne Ellington', 'Andrea Bargnani', 'Bobby Portis', 'Justin Anderson',
+  'Mason Plumlee', 'Solomon Hill', 'Alonzo Gee', 'Brandon Rush', 'Nikola Jokic', 'Reggie Bullock', 'Rodney Hood', 'Shabazz Napier', 'Tim Hardaway', 'Tyus Jones',
+  'Andre Roberson', 'Archie Goodwin', 'Boban Marjanovic', 'Clint Capela', 'Larry Nance', 'Marcus Thornton', 'P.J. Hairston', 'Rudy Gobert', 'Toney Douglas', 'Cole Aldrich',
+  'Garrett Temple', 'Glenn Robinson', 'Kyle Anderson', 'Luke Babbitt', 'Matthew Dellavedova', 'R.J. Hunter', 'Richaun Holmes', 'Wesley Johnson', 'Chris Johnson',
+  'E''Twaun Moore', 'Hassan Whiteside', 'James Anderson', 'Joe Young', 'John Jenkins', 'Jon Leuer', 'Montrezl Harrell', 'Quincy Acy', 'Robert Covington', 'Thomas Robinson',
+  'Allen Crabbe', 'Amar''e Stoudemire', 'Dewayne Dedmon', 'Donald Sloan', 'Gerald Green', 'Hollis Thompson', 'Ian Clark', 'Isaiah Canaan', 'Ish Smith', 'Jared Cunningham',
+  'Jeff Withey', 'Justin Holiday', 'Luc Mbah a Moute', 'Metta World Peace', 'Mike Muscala', 'Pablo Prigioni', 'Raul Neto', 'Ray McCallum', 'Sasha Vujacic', 'Seth Curry',
+  'Troy Daniels', 'Tyler Hansbrough', 'Willie Reed', 'Dwight Powell', 'JaKarr Sampson', 'James Michael McAdoo', 'JaMychal Green', 'Jerami Grant', 'Johnny O''Bryant',
+  'Jordan Clarkson', 'Langston Galloway', 'Markel Brown', 'Tarik Black', 'Tim Frazier', 'Tyler Johnson', 'Norman Powell', 'Darrun Hilliard', 'Ryan Hollins',
+  'Jonathon Simmons', 'Josh Richardson', 'Lamar Patterson', 'T.J. McConnell', 'Marcelo Huertas'
+]) on conflict do nothing;
+update public.draft_pool set rookie = player in (
+  'Anthony Davis', 'Andrew Wiggins', 'Bradley Beal', 'Karl-Anthony Towns', 'Nikola Mirotic', 'Jabari Parker', 'Victor Oladipo', 'D''Angelo Russell', 'Dion Waiters',
+  'Jonas Valanciunas', 'Otto Porter', 'Jahlil Okafor', 'Aaron Gordon', 'Cody Zeller', 'Damian Lillard', 'Kristaps Porzingis', 'Nemanja Bjelica', 'Harrison Barnes',
+  'Alex Len', 'Mario Hezonja', 'Terrence Ross', 'Nerlens Noel', 'Bojan Bogdanovic', 'Marcus Smart', 'Willie Cauley-Stein', 'Andre Drummond', 'Ben McLemore',
+  'Emmanuel Mudiay', 'Julius Randle', 'Meyers Leonard', 'Jeremy Lamb', 'John Henson', 'Kentavious Caldwell-Pope', 'Maurice Harkless', 'Nik Stauskas', 'Stanley Johnson',
+  'Trey Burke', 'Frank Kaminsky', 'Jared Sullinger', 'Noah Vonleh', 'Tyler Zeller', 'C.J. McCollum', 'Elfrid Payton', 'Justise Winslow', 'Terrence Jones',
+  'Andrew Nicholson', 'Doug McDermott', 'Michael Carter-Williams', 'Myles Turner', 'Donatas Motiejunas', 'Evan Fournier', 'Steven Adams', 'Kelly Olynyk', 'Trey Lyles',
+  'Devin Booker', 'Miles Plumlee', 'Shabazz Muhammad', 'Zach LaVine', 'Cameron Payne', 'Festus Ezeli', 'Giannis Antetokounmpo', 'T.J. Warren', 'Adreian Payne',
+  'Kelly Oubre', 'Dennis Schroder', 'Terry Rozier', 'Joffrey Lauvergne', 'Rashad Vaughn', 'Tyler Ennis', 'Gary Harris', 'Jerian Grant', 'Sergey Karasev', 'Gorgui Dieng',
+  'Tony Snell', 'Bobby Portis', 'Justin Anderson', 'Mason Plumlee', 'Solomon Hill', 'Nikola Jokic', 'Reggie Bullock', 'Rodney Hood', 'Shabazz Napier', 'Tyus Jones',
+  'Andre Roberson', 'Archie Goodwin', 'Boban Marjanovic', 'Clint Capela', 'P.J. Hairston', 'Rudy Gobert', 'Kyle Anderson', 'R.J. Hunter', 'Richaun Holmes', 'Joe Young',
+  'Montrezl Harrell', 'Allen Crabbe', 'Hollis Thompson', 'Isaiah Canaan', 'Mike Muscala', 'Raul Neto', 'Ray McCallum', 'Willie Reed', 'Dwight Powell', 'JaKarr Sampson',
+  'Jerami Grant', 'Johnny O''Bryant', 'Jordan Clarkson', 'Langston Galloway', 'Markel Brown', 'Tarik Black', 'Tyler Johnson', 'Norman Powell', 'Darrun Hilliard',
+  'Jonathon Simmons', 'Josh Richardson', 'Lamar Patterson', 'T.J. McConnell', 'Marcelo Huertas'
+) where player is not null;
+
+create or replace function public.draft_norm(p text) returns text
+language sql immutable as $$
+  select trim(regexp_replace(translate(regexp_replace(lower(p), '[.''’]', '', 'g'), 'ąáàâäãćčçęéèêëğíìîïłńñóòôöõśšşúùûüýźżž', 'aaaaaaccceeeeegiiiilnnooooosssuuuuyzzz'), '[^a-z]+', ' ', 'g'))
+$$;
+-- wpisany tekst → gracz z puli: pełne nazwisko albo samo imię/nazwisko, gdy pasuje tylko do jednego
+create or replace function public.draft_find(p text) returns text
+language sql stable security definer set search_path = public as $$
+  with t as (select public.draft_norm(p) x), g as (select player, public.draft_norm(player) n from draft_pool),
+    a as (select player from g, t where n = x),
+    b as (select player from g, t where position(' ' in n) > 0 and x in (split_part(n, ' ', 1), substr(n, position(' ' in n) + 1))),
+    c as (select player from g, t where position(' ' in n) > 0 and position(' ' || n || ' ' in ' ' || x || ' ') > 0)
+  select coalesce((select min(player) from a having count(*) = 1), (select min(player) from b having count(*) = 1), (select min(player) from c having count(*) = 1))
+$$;
+-- dlaczego zespół nie może wziąć gracza (null = może); rookie z 1. rundy jest jedynym rookie, bez niego najwyżej dwóch
+create or replace function public.draft_no(p_id bigint, p_team int, p_no int, p text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare pl text := public.draft_find(p); n int; f int; tm int;
+begin
+  if not exists (select 1 from draft_pool) then return case when public.draft_taken(p_id, p) then 'Ten zawodnik jest już wybrany.' end; end if;
+  if pl is null then return 'Nie ma takiego gracza na BOARD. Wpisz imię i nazwisko.'; end if;
+  if public.draft_taken(p_id, pl) then return 'Ten zawodnik jest już wybrany.'; end if;
+  if not (select rookie from draft_pool where player = pl) then return null; end if;
+  select teams into tm from drafts where id = p_id;
+  select count(*), count(*) filter (where k.no <= tm) into n, f from draft_picks k join draft_pool g on g.player = k.player and g.rookie
+    where k.draft_id = p_id and k.team = p_team and k.no <> p_no;
+  if f > 0 then return 'Masz rookie z 1. rundy, więc drugiego nie możesz wziąć.'; end if;
+  if n > 1 then return 'Masz już dwóch rookie.'; end if;
+  if n > 0 and p_no <= tm then return 'Masz już rookie, więc w 1. rundzie nie możesz go wziąć.'; end if;
+  return null;
+end $$;
+
 -- zużyty czas bieżącej tury schodzi z puli zespołu
 create or replace function public.draft_spend(p_id bigint) returns void
 language plpgsql security definer set search_path = public as $$
@@ -456,7 +547,7 @@ begin
     select * into w from draft_wish where draft_id = p_id and team = t;
     pl := null;
     if w.auto then
-      select x into pl from unnest(w.list) with ordinality u(x, o) where not public.draft_taken(p_id, x) order by o limit 1;
+      select coalesce(public.draft_find(x), x) into pl from unnest(w.list) with ordinality u(x, o) where public.draft_no(p_id, t, d.cur, x) is null order by o limit 1;
     end if;
     if pl is not null then
       insert into draft_picks (draft_id, no, team, player, from_list) values (p_id, d.cur, t, pl, true);
@@ -479,14 +570,15 @@ end $$;
 -- pick zespołu w jego turze
 create or replace function public.draft_pick(p_id bigint, p_player text) returns void
 language plpgsql security definer set search_path = public as $$
-declare d drafts; t int := public.my_team(); pl text := trim(coalesce(p_player, ''));
+declare d drafts; t int := public.my_team(); pl text := trim(coalesce(p_player, '')); why text;
 begin
   if t is null then raise exception 'brak dostępu'; end if;
   select * into d from drafts where id = p_id for update;
   if d.status <> 'live' then raise exception 'Draft nie trwa.'; end if;
   if public.draft_team(d, d.cur) <> t then raise exception 'To nie Twoja kolej.'; end if;
   if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
-  if public.draft_taken(p_id, pl) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
+  why := public.draft_no(p_id, t, d.cur, pl); if why is not null then raise exception '%', why; end if;
+  pl := coalesce(public.draft_find(pl), pl);
   if d.clock > 0 and now() - d.turn_at >= make_interval(secs => (select left_sec from draft_clock where draft_id = p_id and team = t)) then
     raise exception 'Czas minął.';
   end if;
@@ -532,13 +624,14 @@ revoke all on function public.draft_tick_core(bigint), public.draft_tick_all(), 
 -- dobranie pominiętego picka później
 create or replace function public.draft_fill(p_id bigint, p_no int, p_player text) returns void
 language plpgsql security definer set search_path = public as $$
-declare t int := public.my_team(); pl text := trim(coalesce(p_player, ''));
+declare t int := public.my_team(); pl text := trim(coalesce(p_player, '')); why text;
 begin
   if t is null then raise exception 'brak dostępu'; end if;
   perform 1 from drafts where id = p_id for update;
   if not exists (select 1 from draft_picks where draft_id = p_id and no = p_no and team = t and skipped) then raise exception 'Nie ma takiego pominiętego picka.'; end if;
   if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
-  if public.draft_taken(p_id, pl) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
+  why := public.draft_no(p_id, t, p_no, pl); if why is not null then raise exception '%', why; end if;
+  pl := coalesce(public.draft_find(pl), pl);
   update draft_picks set player = pl, skipped = false, at = now() where draft_id = p_id and no = p_no;
   perform public.draft_bonus(p_id, t);
   perform public.draft_say('#' || t || ' dobrał pick ' || p_no || ': ' || pl);
@@ -601,6 +694,7 @@ begin
   select * into d from drafts where id = p_id for update;
   if p_no < 1 or p_no > d.teams * d.rounds then raise exception 'zły numer picka'; end if;
   if pl is not null and char_length(pl) > 60 then raise exception 'za długie'; end if;
+  pl := coalesce(public.draft_find(pl), pl); -- admina zasady nie blokują
   if pl is not null and exists (select 1 from draft_picks where draft_id = p_id and no <> p_no and lower(trim(player)) = lower(pl)) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
   t := public.draft_team(d, p_no);
   if p_no = d.cur and d.status = 'live' then

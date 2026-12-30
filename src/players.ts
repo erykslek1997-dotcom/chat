@@ -479,3 +479,20 @@ export const PLAYERS: P[] = [
   ["Walter Tavares", "C", "ATL", null, 2.3, 1.9, 0.3, 0.1, 0.5, 0.5, null, null, null, null, 6.6, 11, 204002],
   ["Xavier Munford", "SG", "MEM", null, 5.7, 2.2, 1.6, 0.9, 0.2, 1.1, 41.6, null, null, 48.1, 17.4, 14, 204098],
 ]
+
+// pierwszy kontrakt w NBA; ta sama lista jest w supabase/schema.sql (draft_pool)
+export const ROOKIES = new Set([
+  "Anthony Davis", "Andrew Wiggins", "Bradley Beal", "Karl-Anthony Towns", "Nikola Mirotic", "Jabari Parker", "Victor Oladipo", "D'Angelo Russell", "Dion Waiters",
+  "Jonas Valanciunas", "Otto Porter", "Jahlil Okafor", "Aaron Gordon", "Cody Zeller", "Damian Lillard", "Kristaps Porzingis", "Nemanja Bjelica", "Harrison Barnes",
+  "Alex Len", "Mario Hezonja", "Terrence Ross", "Nerlens Noel", "Bojan Bogdanovic", "Marcus Smart", "Willie Cauley-Stein", "Andre Drummond", "Ben McLemore",
+  "Emmanuel Mudiay", "Julius Randle", "Meyers Leonard", "Jeremy Lamb", "John Henson", "Kentavious Caldwell-Pope", "Maurice Harkless", "Nik Stauskas", "Stanley Johnson",
+  "Trey Burke", "Frank Kaminsky", "Jared Sullinger", "Noah Vonleh", "Tyler Zeller", "C.J. McCollum", "Elfrid Payton", "Justise Winslow", "Terrence Jones",
+  "Andrew Nicholson", "Doug McDermott", "Michael Carter-Williams", "Myles Turner", "Donatas Motiejunas", "Evan Fournier", "Steven Adams", "Kelly Olynyk", "Trey Lyles",
+  "Devin Booker", "Miles Plumlee", "Shabazz Muhammad", "Zach LaVine", "Cameron Payne", "Festus Ezeli", "Giannis Antetokounmpo", "T.J. Warren", "Adreian Payne",
+  "Kelly Oubre", "Dennis Schroder", "Terry Rozier", "Joffrey Lauvergne", "Rashad Vaughn", "Tyler Ennis", "Gary Harris", "Jerian Grant", "Sergey Karasev", "Gorgui Dieng",
+  "Tony Snell", "Bobby Portis", "Justin Anderson", "Mason Plumlee", "Solomon Hill", "Nikola Jokic", "Reggie Bullock", "Rodney Hood", "Shabazz Napier", "Tyus Jones",
+  "Andre Roberson", "Archie Goodwin", "Boban Marjanovic", "Clint Capela", "P.J. Hairston", "Rudy Gobert", "Kyle Anderson", "R.J. Hunter", "Richaun Holmes", "Joe Young",
+  "Montrezl Harrell", "Allen Crabbe", "Hollis Thompson", "Isaiah Canaan", "Mike Muscala", "Raul Neto", "Ray McCallum", "Willie Reed", "Dwight Powell", "JaKarr Sampson",
+  "Jerami Grant", "Johnny O'Bryant", "Jordan Clarkson", "Langston Galloway", "Markel Brown", "Tarik Black", "Tyler Johnson", "Norman Powell", "Darrun Hilliard",
+  "Jonathon Simmons", "Josh Richardson", "Lamar Patterson", "T.J. McConnell", "Marcelo Huertas",
+])
