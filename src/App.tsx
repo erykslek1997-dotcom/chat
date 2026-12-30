@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
-import { teamOf } from './Draft'
+import { teamOf, isOpen } from './Draft'
 import Rosters from './Rosters'
 import Draft from './Draft'
 import { useLayout, Splitters, Arrange } from './Layout'
@@ -482,8 +482,8 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   useEffect(() => {
     if (team <= 0) return
     const check = async () => {
-      const { data } = await sb.from('drafts').select('teams,mode,cur,status').eq('status', 'live')
-      setMyTurn(((data || []) as any[]).some(d => teamOf(d, d.cur) === team))
+      const { data } = await sb.from('drafts').select('*').in('status', ['live', 'setup'])
+      setMyTurn(((data || []) as any[]).some(d => isOpen(d) && teamOf(d, d.cur) === team))
     }
     check()
     const c = sb.channel('turn-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: 'drafts' }, check).subscribe()

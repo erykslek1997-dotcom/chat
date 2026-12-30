@@ -8,6 +8,8 @@ type Pk = { no: number; team: number; player: string | null; at: string; from_li
 type Ck = { team: number; left_sec: number }
 
 // abba: ABBABABABA, czyli po drugiej rundzie zwykły wężyk
+// można wybierać: draft trwa albo czeka na ustawioną godzinę (zegar jeszcze stoi)
+export const isOpen = (d: { status: string; start_at?: string | null }) => d.status === 'live' || (d.status === 'setup' && !!d.start_at)
 export const teamOf = (d: { teams: number; mode: string }, k: number) => {
   const r = Math.floor((k - 1) / d.teams), i = (k - 1) % d.teams
   const rev = d.mode === 'abba' ? r === 1 || (r > 1 && r % 2 === 0) : r % 2 === 1
@@ -75,7 +77,7 @@ export default function Draft({ me }: { me: number }) {
   const cur = d ? teamOf(d, d.cur) : 0
   const bank = (team: number) => clock.find(c => c.team === team)?.left_sec ?? 0
   const left = d && d.clock > 0 && d.turn_at && d.status === 'live' ? bank(cur) - (now - Date.parse(d.turn_at)) / 1000 : null
-  const myTurn = !!d && d.status === 'live' && cur === me
+  const myTurn = !!d && isOpen(d) && cur === me
   const toStart = d?.status === 'setup' && d.start_at ? (Date.parse(d.start_at) - now) / 1000 : null
   // koniec czasu albo pora startu: zgłaszamy serwerowi, on sprawdza sam (raz na kilka sekund)
   const lastTick = useRef(0)
@@ -85,7 +87,7 @@ export default function Draft({ me }: { me: number }) {
 
   // tabela sama przewija się do bieżącej rundy (gdy runda się zmieni) i pilnuje, żeby było widać wiersz wybierającego
   const boardRef = useRef<HTMLDivElement>(null), shown = useRef('')
-  const curNo = d && d.status !== 'done' && d.status !== 'setup' ? d.cur : 0
+  const curNo = d && (isOpen(d) || d.status === 'paused') ? d.cur : 0
   const [font, setFont] = useState(false) // szerokości kolumn są pewne dopiero po wczytaniu czcionki i picków
   useEffect(() => { document.fonts.load("500 14px 'IBM Plex Sans Condensed'").catch(() => {}).then(() => setFont(true)) }, [])
   const [size, setSize] = useState(0) // zmiana rozmiaru okna z tabelą też ustawia ją na bieżącym picku
@@ -131,7 +133,7 @@ export default function Draft({ me }: { me: number }) {
   const mySkipped = picks.filter(p => p.team === me && p.skipped)
 
   const cell = (k: number) => {
-    const p = byNo.get(k); const isCur = d!.status !== 'done' && k === d!.cur
+    const p = byNo.get(k); const isCur = curNo > 0 && k === curNo
     const click = admin ? async () => {
       const v = await ui.prompt(`Pick ${k} (#${teamOf(d!, k)}) — wpisz zawodnika` + (p?.player ? ' (puste = wyczyść)' : ''), p?.player || '')
       if (v === null) return
@@ -155,12 +157,12 @@ export default function Draft({ me }: { me: number }) {
       {!d && <p className="center muted">{admin ? 'Nie ma jeszcze draftu — załóż go niżej.' : 'Nie ma jeszcze draftu.'}</p>}
       {d && <>
         <div className={'dhead' + (myTurn ? ' mine' : '')}>
-          <div><b>{d.name}</b><small>{STATUS[d.status]} · {d.rounds} rund · {d.mode.toUpperCase()}{d.clock ? ` · ${fmt(d.clock)} na zespół` : ''}{d.clock && d.inc ? ` · +${fmt(d.inc)} po picku` : ''}</small></div>
-          {d.status !== 'done' && d.status !== 'setup' && <div className="now">
+          <div><b>{d.name}</b><small>{toStart !== null ? 'Zegar rusza ' + day(d.start_at!) : STATUS[d.status]} · {d.rounds} rund · {d.mode.toUpperCase()}{d.clock ? ` · ${fmt(d.clock)} na zespół` : ''}{d.clock && d.inc ? ` · +${fmt(d.inc)} po picku` : ''}</small></div>
+          {curNo > 0 && <div className="now">
             <span>Pick {d.cur}/{d.teams * d.rounds} · {myTurn ? 'TWOJA KOLEJ' : `wybiera #${cur}`}</span>
             {left !== null && <b className={left < 60 ? 'low' : ''}>⏱ {fmt(left)}</b>}
+            {toStart !== null && <b>⏱ {fmtLong(toStart)}</b>}
           </div>}
-          {toStart !== null && <div className="now"><span>Start {day(d.start_at!)}</span><b>⏱ {fmtLong(toStart)}</b></div>}
         </div>
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
@@ -169,7 +171,7 @@ export default function Draft({ me }: { me: number }) {
         <div className="board" ref={boardRef}><table>
           <thead><tr><th className="pos">DRAFTUJĄCY</th>{Array.from({ length: d.rounds }, (_, r) => <Cell key={r}><th data-round={r + 1} title={'Runda ' + (r + 1)}>Lp</th><th>Runda {r + 1}</th><th>godz.</th></Cell>)}</tr></thead>
           <tbody>{Array.from({ length: d.teams }, (_, i) => i + 1).map(t => (
-            <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && d.status === 'live' ? ' curRow' : '')}>
+            <tr key={t} className={(t === me ? 'meRow' : '') + (t === cur && isOpen(d) ? ' curRow' : '')}>
               <th className="pos">#{t}{d.clock > 0 && <small>{fmt(t === cur && left !== null ? left : bank(t))}</small>}</th>
               {Array.from({ length: d.rounds }, (_, r) => {
                 const k = r * d.teams + (teamOf(d, r * d.teams + 1) === 1 ? t : d.teams - t + 1)
@@ -227,7 +229,7 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         <button className="ghost danger" onClick={() => call('draft_undo', { p_id: d.id }, 'Cofnąć ostatni pick?')}>↶ Cofnij pick</button>
       </div>
       {d.status === 'setup' && <div className="line wrap">
-        <span>{d.start_at ? 'Ruszy sam: ' + day(d.start_at) : 'Start automatyczny'}</span>
+        <span>{d.start_at ? 'Zegar ruszy: ' + day(d.start_at) : 'Start zegara'}</span>
         <input type="datetime-local" value={at} onChange={e => setAt(e.target.value)} style={{ width: 250 }} />
         <button disabled={!at} onClick={() => { if (future(at)) call('draft_set_start', { p_id: d.id, p_at: new Date(at).toISOString() }) }}>Ustaw</button>
         {d.start_at && <button className="ghost danger" onClick={() => call('draft_set_start', { p_id: d.id, p_at: null })}>Usuń</button>}
@@ -253,7 +255,7 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         <option value="abba">ABBABABABA: 1→N, N→1, N→1, 1→N, N→1…</option></select></label>
       <label>Czas na zespół (minuty, 0 = bez limitu)<input type="number" min={0} value={min} onChange={e => setMin(+e.target.value)} /></label>
       <label>Dodatkowy czas po każdym picku (minuty, np. 0.5 = 30 s)<input type="number" min={0} step={0.5} value={inc} onChange={e => setInc(+e.target.value)} /></label>
-      <label>Start o czasie (puste = ruszasz ręcznie)<input type="datetime-local" value={newAt} onChange={e => setNewAt(e.target.value)} /></label>
+      <label>Start zegara (puste = ruszasz ręcznie)<input type="datetime-local" value={newAt} onChange={e => setNewAt(e.target.value)} /></label>
       <button disabled={!name.trim()} onClick={async () => {
         if (newAt && !future(newAt)) return
         const { data, error } = await sb.rpc('draft_create', { p_name: name.trim(), p_rounds: rounds, p_mode: mode, p_min: min, p_inc: Math.round(inc * 60) })

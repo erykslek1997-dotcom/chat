@@ -411,11 +411,14 @@ language sql immutable as $$
     then d.teams - ((k - 1) % d.teams) else ((k - 1) % d.teams) + 1 end
 $$;
 
+-- można wybierać: draft trwa albo czeka na ustawioną godzinę startu (wtedy bez zegara i bez bonusu)
+create or replace function public.draft_open(d public.drafts) returns boolean
+language sql immutable as $$ select d.status = 'live' or (d.status = 'setup' and d.start_at is not null) $$;
 -- bonus czasu po picku (ustawia admin)
 create or replace function public.draft_bonus(p_id bigint, p_team int) returns void
 language sql security definer set search_path = public as $$
   update draft_clock c set left_sec = c.left_sec + d.inc from drafts d
-    where d.id = p_id and c.draft_id = p_id and c.team = p_team and d.clock > 0 and d.inc > 0
+    where d.id = p_id and c.draft_id = p_id and c.team = p_team and d.clock > 0 and d.inc > 0 and d.status <> 'setup'
 $$;
 
 create or replace function public.draft_say(p text) returns void
@@ -537,7 +540,7 @@ begin
       lg := lg || '#' || t || ': brak czasu, pominięty · ';
       continue;
     end if;
-    update drafts set cur = d.cur, turn_at = now() where id = p_id;
+    update drafts set cur = d.cur, turn_at = case when d.status = 'live' then now() end where id = p_id;
     perform public.draft_say(lg || 'Pick ' || d.cur || ' — teraz wybiera #' || t);
     return;
   end loop;
@@ -550,7 +553,7 @@ declare d drafts; t int := public.my_team(); pl text := trim(coalesce(p_player, 
 begin
   if t is null then raise exception 'brak dostępu'; end if;
   select * into d from drafts where id = p_id for update;
-  if d.status <> 'live' then raise exception 'Draft nie trwa.'; end if;
+  if not public.draft_open(d) then raise exception 'Draft nie trwa.'; end if;
   if public.draft_team(d, d.cur) <> t then raise exception 'To nie Twoja kolej.'; end if;
   if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
   why := public.draft_no(p_id, t, d.cur, pl); if why is not null then raise exception '%', why; end if;
@@ -634,7 +637,7 @@ begin
   insert into draft_wish (draft_id, team, list, auto) values (p_id, t, l, p_auto)
     on conflict (draft_id, team) do update set list = excluded.list, auto = excluded.auto;
   select * into d from drafts where id = p_id for update;
-  if p_auto and d.status = 'live' and public.draft_team(d, d.cur) = t then
+  if p_auto and public.draft_open(d) and public.draft_team(d, d.cur) = t then
     perform public.draft_spend(p_id); perform public.draft_advance(p_id, '');
   end if;
 end $$;
@@ -679,7 +682,7 @@ begin
   pl := coalesce(public.draft_find(pl), pl); -- admina zasady nie blokują
   if pl is not null and exists (select 1 from draft_picks where draft_id = p_id and no <> p_no and lower(trim(player)) = lower(pl)) then raise exception 'Ten zawodnik jest już wybrany.'; end if;
   t := public.draft_team(d, p_no);
-  if p_no = d.cur and d.status = 'live' then
+  if p_no = d.cur and public.draft_open(d) then
     if pl is null then raise exception 'Wpisz zawodnika.'; end if;
     perform public.draft_spend(p_id);
     insert into draft_picks (draft_id, no, team, player) values (p_id, p_no, t, pl);
