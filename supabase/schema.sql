@@ -2029,10 +2029,108 @@ end $$;
 drop trigger if exists messages_limit on public.messages;
 create trigger messages_limit before insert on public.messages for each row execute function public.send_limit();
 
+-- ===== powiadomienie na telefon: „Twój pick” =====
+-- wysyła sama baza (pg_cron co minutę), bez treści: telefon pokazuje stały tekst, więc nic nie zdradza zespołu
+create table if not exists public.push_key (id int primary key default 1 check (id = 1), d bytea not null, pub text not null); -- klucz nadawcy, robi się sam
+create table if not exists public.push_subs (
+  endpoint text primary key check (endpoint ~ '^https://([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)/' and char_length(endpoint) < 1500),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  sent text[] not null default '{}', -- o których turach już powiadomiono
+  code int, note text                -- odpowiedź przy ostatniej wysyłce (do sprawdzania)
+);
+alter table public.push_key enable row level security;
+alter table public.push_subs enable row level security;
+
+create or replace function public.push_num(b bytea) returns numeric language plpgsql immutable as $$
+declare n numeric := 0; begin for i in 0..length(b) - 1 loop n := n * 256 + get_byte(b, i); end loop; return n; end $$;
+create or replace function public.push_bytes(n numeric) returns bytea language plpgsql immutable as $$
+declare b bytea := decode(repeat('00', 32), 'hex'); begin for i in reverse 31..0 loop b := set_byte(b, i, (n % 256)::int); n := div(n, 256); end loop; return b; end $$;
+create or replace function public.push_b64(b bytea) returns text language sql immutable as $$ select translate(encode(b, 'base64'), E'+/=\n', '-_') $$;
+-- odwrotność modulo m
+create or replace function public.push_inv(a numeric, m numeric) returns numeric language plpgsql immutable as $$
+declare r0 numeric := m; r1 numeric := ((a % m) + m) % m; t0 numeric := 0; t1 numeric := 1; q numeric; x numeric;
+begin
+  while r1 <> 0 loop q := div(r0, r1); x := r0 - q * r1; r0 := r1; r1 := x; x := t0 - q * t1; t0 := t1; t1 := x; end loop;
+  return ((t0 % m) + m) % m;
+end $$;
+-- k razy punkt bazowy krzywej P-256
+create or replace function public.push_mul(k numeric) returns numeric[] language plpgsql immutable set search_path = public as $$
+declare p numeric := 115792089210356248762697446949407573530086143415290314195533631308867097853951;
+  gx numeric := 48439561293906451759052585252797914202762949526041747995844080717082404635286;
+  gy numeric := 36134250956749795798585127919587881956611106672985015071877198253568414405109;
+  x numeric; y numeric; l numeric; z numeric; r numeric[];
+begin
+  while k > 0 loop
+    if k % 2 = 1 then
+      if x is null then x := gx; y := gy;
+      else
+        l := (gy - y) * push_inv(gx - x, p) % p; z := (((l * l - x - gx) % p) + p) % p;
+        y := (((l * (x - z) - y) % p) + p) % p; x := z;
+      end if;
+    end if;
+    l := (3 * gx * gx - 3) * push_inv(2 * gy, p) % p; z := (((l * l - 2 * gx) % p) + p) % p;
+    gy := (((l * (gx - z) - gy) % p) + p) % p; gx := z;
+    k := div(k, 2);
+  end loop;
+  return array[x, y];
+end $$;
+-- podpis nadawcy (VAPID, ES256) dla danego serwera powiadomień
+create or replace function public.push_jwt(p_aud text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare n numeric := 115792089210356248762697446949407573529996955224135760342422259061068512044369; k numeric; r numeric; s numeric; m text;
+begin
+  m := push_b64(convert_to('{"typ":"JWT","alg":"ES256"}', 'utf8')) || '.' || push_b64(convert_to(
+    json_build_object('aud', p_aud, 'exp', floor(extract(epoch from now()))::bigint + 43200, 'sub', 'https://erykslek1997-dotcom.github.io/chat/')::text, 'utf8'));
+  k := push_num(gen_random_bytes(32)) % (n - 1) + 1;
+  r := (push_mul(k))[1] % n;
+  s := push_inv(k, n) * ((push_num(sha256(convert_to(m, 'utf8'))) + r * (select push_num(d) from push_key)) % n) % n;
+  return m || '.' || push_b64(push_bytes(r) || push_bytes(s));
+end $$;
+do $$
+declare d numeric; q numeric[];
+begin
+  if not exists (select 1 from public.push_key) then
+    d := public.push_num(extensions.gen_random_bytes(32)) % (115792089210356248762697446949407573529996955224135760342422259061068512044369 - 1) + 1;
+    q := public.push_mul(d);
+    insert into public.push_key (d, pub) values (public.push_bytes(d), public.push_b64('\x04'::bytea || public.push_bytes(q[1]) || public.push_bytes(q[2])));
+  end if;
+end $$;
+
+create or replace function public.push_pub() returns text
+language sql stable security definer set search_path = public as $$ select pub from push_key where public.my_team() is not null $$;
+create or replace function public.push_on(p_endpoint text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_team() is null then raise exception 'brak dostępu'; end if;
+  insert into push_subs (endpoint, user_id) values (p_endpoint, auth.uid()) on conflict (endpoint) do update set user_id = excluded.user_id;
+end $$;
+create or replace function public.push_off(p_endpoint text) returns void
+language sql security definer set search_path = public as $$ delete from push_subs where endpoint = p_endpoint and user_id = auth.uid() $$;
+
+-- raz na turę do każdego urządzenia zespołu, który teraz wybiera; ponownie po starcie zegara, wznowieniu i cofnięciu
+create or replace function public.push_send() returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare s record; st int; h text; tok jsonb := '{}';
+begin
+  for s in select p.endpoint, d.id || ':' || d.cur || ':' || coalesce(d.turn_at::text, '') as turn
+      from push_subs p join team_members m on m.user_id = p.user_id join drafts d on public.draft_open(d) and public.draft_team(d, d.cur) = m.team
+      where not (d.id || ':' || d.cur || ':' || coalesce(d.turn_at::text, '')) = any (p.sent) loop
+    begin
+      h := substring(s.endpoint from '^https://[^/]+');
+      if not tok ? h then tok := tok || jsonb_build_object(h, public.push_jwt(h)); end if;
+      select status into st from http(('POST', s.endpoint, array[http_header('TTL', '43200'), http_header('Urgency', 'high'),
+        http_header('Authorization', 'vapid t=' || (tok ->> h) || ', k=' || (select pub from push_key))], 'application/octet-stream', '')::http_request);
+      if st in (404, 410) then delete from push_subs where endpoint = s.endpoint; -- telefon wyłączył powiadomienia
+      else update push_subs set code = st, note = null, sent = case when st < 500 and st <> 429 then sent || s.turn else sent end where endpoint = s.endpoint; end if;
+    exception when others then update push_subs set code = null, note = left(sqlerrm, 200) where endpoint = s.endpoint; -- spróbuje za minutę
+    end;
+  end loop;
+end $$;
+
 -- uprawnienia: nikt nie pisze do tabel bezpośrednio; uruchamiać można tylko funkcje z listy
 revoke all on all tables in schema public from anon;
 revoke insert, update, delete, truncate, references, trigger on all tables in schema public from authenticated;
-revoke select on public.config, public.name_words, public.teams, public.admins, public.owners, public.team_members, public.login_fails, public.draft_wish from authenticated;
+revoke select on public.config, public.name_words, public.teams, public.admins, public.owners, public.team_members, public.login_fails, public.draft_wish, public.push_key, public.push_subs from authenticated;
 grant select on public.rooms, public.messages, public.reactions, public.drafts, public.draft_picks, public.draft_clock, public.sheets, public.sheet_cells, public.rotations to authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
@@ -2047,6 +2145,7 @@ grant execute on function
   public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint),
   public.chat_id(), public.team_names(), public.my_nick(), public.admin_names(), public.set_avatar(text),
   public.edit_msg(bigint, text), public.delete_msg(bigint),
+  public.push_pub(), public.push_on(text), public.push_off(text),
   public.sheet_create(text), public.sheet_rename(bigint, text), public.sheet_delete(bigint), public.sheet_move(bigint, int),
   public.sheet_grow(bigint, int, int), public.sheet_set(bigint, int, int, text),
   public.rot_set(bigint, int, int, text, int), public.rot_lock(bigint, timestamptz), public.sq_set(bigint, int, int, text, numeric)
@@ -2091,4 +2190,10 @@ begin
   create extension if not exists pg_cron;
   perform cron.schedule('draft-tick', '* * * * *', 'select public.draft_tick_all()');
 exception when others then raise notice 'pg_cron niedostępny: %', sqlerrm;
+end $$;
+do $$
+begin
+  create extension if not exists http with schema extensions;
+  perform cron.schedule('draft-push', '* * * * *', 'select public.push_send()');
+exception when others then raise notice 'powiadomienia niedostępne: %', sqlerrm;
 end $$;

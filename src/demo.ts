@@ -71,6 +71,7 @@ if (DEMO) {
     advance(); refresh()
   }, 6000)
 
+  let replied = false
   const rpc = (name: string, a: any): any => {
     switch (name) {
       case 'is_admin': return false
@@ -78,7 +79,10 @@ if (DEMO) {
       case 'chat_id': return MY_ALIAS
       case 'team_names': return names
       case 'draw_state': return [{ open: false, drawn: true }]
-      case 'send': { const m = { id: ++mid, room_id: 'r', team: MY_ALIAS, ann: false, body: a.p_body || '', reply_to: a.p_reply, image: a.p_image, created_at: new Date().toISOString() }; msgs.push(m); return m }
+      case 'send': { const m = { id: ++mid, room_id: 'r', team: MY_ALIAS, ann: false, body: a.p_body || '', reply_to: a.p_reply, image: a.p_image, created_at: new Date().toISOString() }; msgs.push(m)
+        // ktoś odpisuje na pierwszą wiadomość, żeby było widać pasek odpowiedzi
+        if (!replied) { replied = true; setTimeout(() => { msgs.push({ id: ++mid, room_id: 'r', team: names.find(x => x.alias !== MY_ALIAS)!.alias, ann: false, body: 'Dobre 😂', reply_to: m.id, created_at: new Date().toISOString() } as any); refresh() }, 5000) }
+        return m }
       case 'react': { const i = reacs.findIndex(r => r.message_id === a.p_msg && r.team === MY_ALIAS && r.emoji === a.p_emoji); if (i >= 0) reacs.splice(i, 1); else reacs.push({ message_id: a.p_msg, team: MY_ALIAS, emoji: a.p_emoji }); return null }
       case 'edit_msg': { const m = msgs.find(x => x.id === a.p_id); if (m) { m.body = a.p_body; m.edited_at = new Date().toISOString() } return null }
       case 'delete_msg': { const m = msgs.find(x => x.id === a.p_id); if (m) { m.deleted = true; m.body = '' } return null }

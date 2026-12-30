@@ -577,3 +577,8 @@ header .who,header .title{background:transparent}
 .dadmin select{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit}
 /* bez odświeżania strony przy ciągnięciu w dół */
 html,body{overscroll-behavior:none}
+/* ktoś odpowiedział na moją wiadomość */
+.repbar{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 16px));z-index:8;display:flex;align-items:center;background:var(--panel);border:1px solid var(--me);border-radius:12px;box-shadow:0 8px 30px #000a}
+.repbar button{background:none;color:var(--text);font-size:15px;font-weight:400;padding:10px 14px}.repbar button:first-child{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repbar small{display:block;color:var(--muted);font-size:12px}
+.viewer img.big{width:min(88vw,80vh,512px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px}

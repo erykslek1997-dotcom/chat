@@ -9,6 +9,7 @@ import Draft from './Draft'
 import { useLayout, Splitters, Arrange } from './Layout'
 import { useLook, Look } from './Look'
 import { useBack } from './back'
+import { usePush } from './push'
 import { install, isApp, InstallBar, InstallHelp } from './Install'
 const Board = lazy(() => import('./Board'))
 
@@ -65,19 +66,19 @@ function InAppBar() {
 let NAMES = new Map<number, { nick: string; avatar: string | null }>()
 const who = (t: number) => (t === 0 ? 'Admin' : NAMES.size === 0 ? `Zespół ${t}` : NAMES.get(t)?.nick || 'Ktoś')
 const COLORS = ['#e66b5b', '#e8a23b', '#57b46b', '#3fa7d6', '#7d6be0', '#d35fb7', '#4fb3a5', '#c9884a']
-function Av({ t, s = 28 }: { t: number; s?: number }) {
+function Av({ t, s = 28, zoom }: { t: number; s?: number; zoom?: (src: string) => void }) {
   const st = { width: s, height: s, fontSize: Math.round(s * 0.4) }
   if (t === 0) return <span className="av adm" style={st}>A</span>
   const n = NAMES.get(t)
-  if (n?.avatar) return <img className="av" src={photoUrl(n.avatar)} style={st} alt="" />
+  if (n?.avatar) return <img className="av" src={photoUrl(n.avatar)} style={zoom ? { ...st, cursor: 'zoom-in' } : st} alt="" onClick={zoom && (ev => { ev.stopPropagation(); zoom(photoUrl(n.avatar!)) })} />
   const ini = (n?.nick || '?').replace(/^Le(?=\p{Lu})/u, '').split(' ').map(w => w[0]).join('').slice(0, 2)
   return <span className="av" style={{ ...st, background: COLORS[t % 8] }}>{ini}</span>
 }
-// zdjęcie profilowe: kwadrat 256 px
+// zdjęcie profilowe: kwadrat 512 px
 async function square(f: File): Promise<Blob> {
   const img = await createImageBitmap(f); const z = Math.min(img.width, img.height)
-  const c = document.createElement('canvas'); c.width = c.height = 256
-  c.getContext('2d')!.drawImage(img, (img.width - z) / 2, (img.height - z) / 2, z, z, 0, 0, 256, 256)
+  const c = document.createElement('canvas'); c.width = c.height = 512
+  c.getContext('2d')!.drawImage(img, (img.width - z) / 2, (img.height - z) / 2, z, z, 0, 0, 512, 512)
   return await new Promise(r => c.toBlob(b => r(b!), 'image/jpeg', 0.85))
 }
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
@@ -251,7 +252,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   const [roomId, setRoomId] = useState('')
   const [live, setLive] = useState(true)
   // karty u góry: 'chat' | 'picks' | 's<id arkusza>'
-  const [page, setPage] = useState<string>(() => { if (matchMedia('(min-width: 1100px)').matches) return 'dash'; try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
+  const [page, setPage] = useState<string>(() => { const d = location.search === '?draft'; if (d) history.replaceState(history.state, '', location.pathname); if (matchMedia('(min-width: 1100px)').matches) return 'dash'; if (d) return 'picks'; try { const p = localStorage.getItem('czat.page') || 'chat'; return p === 'draft' ? 'picks' : p.startsWith('s') ? 'roster' : p } catch { return 'chat' } })
   const go = (p: string) => { setArrange(false); setPage(p); try { localStorage.setItem('czat.page', p) } catch {} }
   const wide = () => matchMedia('(min-width: 1100px)').matches
   const [side, setSide] = useState<'board' | 'roster'>(() => { try { return localStorage.getItem('czat.side') === 'roster' ? 'roster' : 'board' } catch { return 'board' } }) // prawa kolumna dashboardu na laptopie
@@ -457,6 +458,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
     </div>
   )
   const [view, setView] = useState('')
+  const zoom = (src: string) => setView('@' + src) // profilowe: mały kwadrat, powiększamy
   const fileRef = useRef<HTMLInputElement>(null)
   const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = ''
@@ -577,6 +579,20 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       setSwipe(null); setTimeout(() => { if (gest.current === g) gest.current = null }, 60)
     },
   })
+  const push = usePush(team, () => { setSheet(''); go(wide() ? 'dash' : 'picks') })
+  // ktoś odpowiedział na moją wiadomość: pasek u góry, aż ją zobaczę
+  const [seenR, setSeenR] = useState<{ from: number; ids: number[] }>(() => { try { return JSON.parse(getSeen('reply') || '') } catch { return { from: 0, ids: [] } } })
+  const saveR = (v: typeof seenR) => { putSeen('reply', JSON.stringify(v)); setSeenR(v) }
+  const sawR = (id: number) => { if (!seenR.ids.includes(id)) saveR({ ...seenR, ids: [...seenR.ids, id].slice(-200) }) }
+  useEffect(() => { if (!seenR.from && lastOther) saveR({ from: lastOther, ids: [] }) }, [lastOther]) // pierwsze uruchomienie: bez starych
+  const replies = seenR.from ? msgs.filter(m => m.id > seenR.from && m.reply_to && !m.sys && !m.deleted && m.team !== me && byId.get(m.reply_to)?.team === me && !seenR.ids.includes(m.id)) : []
+  const rep = replies[0]
+  useEffect(() => {
+    const el = rep && showChat && document.getElementById('m' + rep.id); if (!el) return
+    const io = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting) && !document.hidden) sawR(rep.id) }, { threshold: .6 })
+    io.observe(el); return () => io.disconnect()
+  }, [rep?.id, showChat, away])
+  const openR = () => { const { id } = rep; sawR(id); if (!showChat) go('chat'); setTimeout(() => jump(id), 80) }
   const home = wide() ? 'dash' : 'chat'
   useBack(page !== home, () => go(home))
   useBack(arrange, () => setArrange(false)); useBack(emo, () => setEmo(false)); useBack(pick !== null, () => setPick(null))
@@ -613,7 +629,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
         <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>
           {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
           <div className="mline">
-            {!mine && <span className="avslot">{last && <Av t={m.team} />}</span>}
+            {!mine && <span className="avslot">{last && <Av t={m.team} zoom={zoom} />}</span>}
             {swipe?.id === m.id && <span className="swipehint" style={{ opacity: swipe.dx / 60 }}>↩︎</span>}
             <div className={'bubble' + (m.deleted ? ' del' : '')} style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} {...press(m)}>
               {m.deleted ? <i>wiadomość usunięta</i> : <>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /></>}
@@ -640,6 +656,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
         <button className={page === 'roster' ? 'on' : ''} onClick={() => go('roster')}>SKŁADY<Badge v={n('roster')} /></button>
         <button className={page === 'board' ? 'on' : ''} onClick={() => go('board')}>BOARD</button>
       </nav>
+      {rep && <div className="repbar"><button onClick={openR}><small>{who(rep.team)} odpowiada Ci{replies.length > 1 ? ` (+${replies.length - 1})` : ''}</small><Txt t={short(rep.body)} /></button><button className="ghost" aria-label="Zamknij" onClick={() => saveR({ from: replies[replies.length - 1].id, ids: [] })}>✕</button></div>}
       {dash && (arrange ? <Arrange l={layout} onDone={() => setArrange(false)} /> : <Splitters l={layout} />)}
       {(page === 'picks' || dash) && <div className="dcol"><Draft me={team} /></div>}
       {dash && <nav className="side">{([['board', 'BOARD'], ['roster', 'SKŁADY']] as const).map(([k, t]) => <button key={k} className={side === k ? 'on' : ''} onClick={() => goSide(k)}>{t}</button>)}</nav>}
@@ -681,6 +698,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
           {dash && <button className="item" onClick={() => { setSheet(''); setArrange(true) }}><span><b>Ułóż dashboard</b><small>Zamień okna miejscami</small></span></button>}
           <button className="item" onClick={() => setSheet('look')}><span><b>Wygląd</b><small>Wielkość liter i czcionka</small></span></button>
           <button className="item" onClick={() => setSheet('quick')}><span><b>Szybkie reakcje</b><small>{QUICK.map((e, i) => <E key={i} e={e} />)}</small></span></button>
+          {team > 0 && <button className="item" disabled={push.busy} onClick={push.toggle}><span><b>Powiadomienie o moim picku</b><small>{push.on ? 'Włączone' : 'Wyłączone'}</small></span></button>}
           {!isApp && !DEMO && <button className="item" onClick={doInstall}><span><b>Zainstaluj aplikację</b><small>Ikona na ekranie, bez paska przeglądarki</small></span></button>}
           {admin && <button className="item accent" onClick={() => setSheet('admin')}>⚙ Panel admina</button>}
           <button className="item danger" onClick={async () => { if (await ui.confirm('Wylogować? Będzie trzeba znowu wpisać hasło.')) onOut() }}>Wyloguj</button>
@@ -689,7 +707,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       {sheet === 'profile' && (
         <Sheet onClose={() => setSheet('')} title="Mój profil">
           <div className="profile">
-            <Av t={me} s={96} />
+            <Av t={me} s={96} zoom={zoom} />
             <b>{who(me)}</b>
             <p className="muted">Nazwę wylosował system — tak widzą Cię inni. Numer zespołu z draftu zna tylko serwer{team > 0 ? ` (Twój: #${team})` : ''}.</p>
             <input ref={profFile} type="file" accept="image/*" hidden onChange={setPhoto} />
@@ -699,7 +717,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
           </div>
         </Sheet>
       )}
-      {view && <div className="viewer" onClick={() => setView('')}><img src={view} alt="" /></div>}
+      {view && <div className="viewer" onClick={() => setView('')}><img className={view[0] === '@' ? 'big' : ''} src={view.replace(/^@/, '')} alt="" /></div>}
       {whoMsg !== null && (
         <Sheet onClose={() => setWhoMsg(null)} title="Reakcje">
           {reacFor(whoMsg).length === 0 && <p className="muted">Brak reakcji.</p>}
