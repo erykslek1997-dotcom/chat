@@ -81,7 +81,7 @@ export default function Board() {
   const cols = wide ? GROUPS.flatMap(g => g[1].map(([i, t], k) => ({ i, t, first: k === 0 }))) : GROUPS[grp][1].map(([i, t]) => ({ i, t, first: false }))
   const head = (i: number, t: string, col: number, cls = '') => (
     <button key={i} style={{ gridColumn: col }} className={cls + (sort.i === i ? ' on' : '')} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i ? -1 : 1 })}>
-      {t}{sort.i === i && <i>{sort.d < 0 ? '↓' : '↑'}</i>}</button>)
+      {t}</button>)
 
   return (
     <div className={'plist n' + cols.length}>
@@ -92,7 +92,7 @@ export default function Board() {
       </div>
       <div className="pscroll">
         <div className="phead">
-          {wide && GROUPS.map((g, i) => <span key={g[0]} className="gl" style={{ gridColumn: `${[4, 7, 9, 13][i]} / span ${g[1].length}` }}>{g[0]}</span>)}
+          {wide && GROUPS.map((g, i) => <span key={g[0]} className="gl g1" style={{ gridColumn: `${[4, 7, 9, 13][i]} / span ${g[1].length}` }}>{g[0]}</span>)}
           {head(0, 'ZAWODNIK', 2, 'l')}{head(CAP, 'CAP', 3, 'cap')}{cols.map((c, k) => head(c.i, c.t, k + 4, c.first ? 'g1' : ''))}
         </div>
         {rows.map(k => {
@@ -101,9 +101,9 @@ export default function Board() {
           return (
             <div key={k} className={'prow' + (out.has(k) ? ' out' : '')} style={{ '--c': COLORS[club], '--k': LIGHT.has(club) ? '#111' : '#fff' } as CSSProperties}>
               <span className="tm">{club}</span>
-              <span className="pn"><small>{[first, p[1], clubs.length > 1 && clubs.join(' / ')].filter(Boolean).join(' · ')}</small><b className={last.length > 13 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
-              <span className="cp">{fmt(p[CAP], CAP)}</span>
-              {cols.map(c => <span key={c.i} className={'num' + (c.first ? ' g1' : '')}>{fmt(p[c.i], c.i)}</span>)}
+              <span className="pn"><small>{[first, p[1], clubs.length > 1 && clubs.join(' / ')].filter(Boolean).join(' · ')}</small><b className={last.length > 12 ? 'xl' : last.length > 9 ? 'lg' : ''}>{last}</b></span>
+              <span className="cp"><i>{fmt(p[CAP], CAP)}</i></span>
+              {cols.map(c => <span key={c.i} className={'num' + (c.first ? ' g1' : '')}><i>{fmt(p[c.i], c.i)}</i></span>)}
             </div>)
         })}
       </div>
