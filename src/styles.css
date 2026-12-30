@@ -273,6 +273,7 @@ header .mebtn{margin-left:0}
 .byround .grid{max-height:60vh;overflow:auto}
 .rhead{margin:14px 12px 6px;font-size:14px;letter-spacing:.06em;color:#9aa0a6}
 .rtab td.sum{padding:8px!important;text-align:right;white-space:nowrap;font-weight:700}
+.rtab td.sum>div{display:flex;justify-content:space-between;width:100%}.rtab .over{color:var(--danger)}
 .rtab textarea.rline{width:100%;box-sizing:border-box;background:transparent;border:0;color:#e8eaed;padding:8px;font:14px Roboto,Arial,sans-serif;resize:none;overflow:hidden;display:block}.rtab textarea.rline:focus{outline:2px solid #8ab4f8;outline-offset:-2px;background:#0d2240}
 .inpick input{background:transparent;border:0;border-radius:0;padding:0;font-size:inherit;color:#fff;width:100%;min-width:120px}
 .inpick input:focus{outline:none;border:0}
@@ -395,7 +396,7 @@ header .who,header .title{background:transparent}
   .rtab th.rn{width:48px;font:600 13px var(--t)}.rtab thead th{font:600 12px var(--t);letter-spacing:.03em;text-transform:uppercase;height:30px}
   .rtab input,.rtab textarea.rline{height:33px;padding:0 10px;font:500 15px/33px var(--t)}.rtab textarea.rline{height:auto;padding:0 10px;display:block}
   .rtab td.min{width:72px;font-variant-numeric:tabular-nums}.rtab td.min input,.rtab td.min.sum{padding:0 14px!important;text-align:right}.rtab thead th:last-child:not(:nth-child(2)){text-align:right;padding-right:14px}
-  .rtab tfoot td{padding:0 10px!important;font:700 15px var(--t)}
+  .rtab tfoot td{padding:0 10px!important;font:700 15px var(--t)}.rtab td.sum{padding:0 14px 0 10px!important}
   .rhead{margin:0;height:var(--bar);display:flex;align-items:flex-end;padding:0 14px 8px;border-bottom:1px solid var(--line);font:600 12px var(--t)}
 
   .app.dash{display:grid;gap:1px;background:var(--line);grid-template-columns:var(--L,clamp(320px,26%,420px)) minmax(0,1fr) var(--R,384px);grid-template-rows:auto var(--bar) minmax(0,1fr);height:100%}
@@ -531,9 +532,9 @@ header .who,header .title{background:transparent}
   .app.dash .rcol .squad .rtab{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:30px repeat(var(--half),var(--row));grid-auto-flow:column}
   .app.dash .rcol .squad .rtab>*{display:contents}
   .app.dash .rcol .squad .rtab tr.benchstart,.app.dash .rcol .squad .rtab tr.benchstart~tr,.app.dash .rcol .squad .rtab tfoot tr{grid-column:2}.app.dash .rcol .squad .rtab tr.benchstart{grid-row:2}
-  .app.dash .rcol .squad .rtab tr{display:grid;grid-template-columns:48px minmax(0,1fr) 72px}.app.dash .rcol .squad .rtab thead tr{grid-column:1/-1}
+  .app.dash .rcol .squad .rtab tr{display:grid;grid-template-columns:48px minmax(0,1fr) max(72px,calc(var(--fs,14px)*4))}.app.dash .rcol .squad .rtab thead tr{grid-column:1/-1}
   .app.dash .rcol .squad .rtab th,.app.dash .rcol .squad .rtab td{display:flex;align-items:center;height:auto;border-top:0!important}
-  .app.dash .rcol .squad .rtab th.rn{justify-content:center}.app.dash .rcol .squad .rtab td.min{width:auto;justify-content:flex-end}.app.dash .rcol .squad .rtab thead th:last-child{justify-content:flex-end}
+  .app.dash .rcol .squad .rtab th.rn{justify-content:center}.app.dash .rcol .squad .rtab td.sum{grid-column:2/4}.app.dash .rcol .squad .rtab td.min{width:auto;justify-content:flex-end}.app.dash .rcol .squad .rtab thead th:last-child{justify-content:flex-end}
   .app.dash .rcol .rtab{border-bottom:0}
 }}
 /* duży ekran: litery i wiersze rosną razem z oknem, żeby 16 drużyn i skład wypełniły wysokość */

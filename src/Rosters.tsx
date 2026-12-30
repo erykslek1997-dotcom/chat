@@ -8,6 +8,8 @@ type D = { id: number; name: string; teams: number; rounds: number; mode: string
 type Pk = { no: number; team: number; player: string | null }
 type Rot = { team: number; idx: number; player: string | null; minutes: number | null; cap: number | null }
 const POS = ['PG', 'SG', 'SF', 'PF', 'C']
+// limit CAP według numeru w drafcie (16 drużyn)
+const LIMIT = [65, 65, 72, 72, 72, 72, 75, 75, 75, 79, 79, 81, 83, 83, 83, 83]
 const fail = (e: { message: string } | null) => { if (e) ui.alert(e.message); return !e }
 const fmtDT = (s: string) => new Date(s).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
@@ -109,6 +111,7 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
     if (fail(error)) c.clear(idx, ['p', 'c'])
   }
   const sum = Array.from({ length: Math.min(30, d.rounds) }).reduce((a: number, _, i) => a + (+c.val(20 + i, 'c').replace(',', '.') || 0), 0)
+  const total = Math.round(sum * 100) / 100, limit = d.teams === LIMIT.length ? LIMIT[team - 1] : null
   return (
     <>
       <Chips d={d} team={team} setTeam={setTeam} me={me} />
@@ -124,7 +127,7 @@ function Squads({ d, picks, rots, team, setTeam, me, admin }: { d: D; picks: Pk[
               <td className="min"><input inputMode="decimal" disabled={locked} value={c.val(20 + i, 'c')}
                 onChange={e => c.set(20 + i, 'c', e.target.value)} onBlur={() => save(i)} onKeyDown={enter} /></td>
             </tr>))}</tbody>
-          <tfoot><tr><th className="rn">Σ</th><td>Suma CAP</td><td className="min sum">{String(Math.round(sum * 100) / 100).replace('.', ',')}</td></tr></tfoot>
+          <tfoot><tr><th className="rn">Σ</th><td className="sum" colSpan={2}><div><span>Suma CAP</span><span className={limit !== null && total > limit ? 'over' : ''}>{String(total).replace('.', ',')}{limit !== null && ` / ${limit}`}</span></div></td></tr></tfoot>
         </table>
       </div>
     </>
