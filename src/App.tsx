@@ -219,7 +219,7 @@ function Txt({ t, zoom }: { t: string; zoom?: Zoom }) {
   t.replace(CRE, (all, raw, i) => {
     const name = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') // „duży” = duzy
     if (!CUSTOM[name]) return all
-    out.push(t.slice(last, i), <img key={i} className="cemo" src={CUSTOM[name]} alt={all} {...zoomProps(CUSTOM[name], zoom)} />); last = i + all.length; return all
+    out.push(t.slice(last, i), <img key={i} className={'cemo' + (zoom && isPhoto(CUSTOM[name]) ? ' mag' : '')} src={CUSTOM[name]} alt={all} {...zoomProps(CUSTOM[name], zoom)} />); last = i + all.length; return all
   })
   out.push(t.slice(last)); return <>{out}</>
 }

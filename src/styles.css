@@ -589,3 +589,5 @@ html,body{overscroll-behavior:none}
 .pstar{z-index:1}.phead{z-index:2}
 .wishes>div{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}.wishes b{flex:0 0 3em}.wishes small{display:block;color:var(--muted);font-weight:400}.wishes s{opacity:.5}
 .emoji>small{grid-column:1/-1;padding:4px 4px 0;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
+/* MAGICZNA w wysłanych wiadomościach: większe od tekstu */
+.cemo.mag{width:2.8em;height:2.8em;vertical-align:middle;margin:1px 2px}
