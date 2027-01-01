@@ -411,14 +411,14 @@ language sql immutable as $$
     then d.teams - ((k - 1) % d.teams) else ((k - 1) % d.teams) + 1 end
 $$;
 
--- można wybierać: draft trwa albo czeka na ustawioną godzinę startu (wtedy bez zegara i bez bonusu)
+-- można wybierać: draft trwa albo czeka na ustawioną godzinę startu (wtedy bez zegara, ale bonus po picku już się należy)
 create or replace function public.draft_open(d public.drafts) returns boolean
 language sql immutable as $$ select d.status = 'live' or (d.status = 'setup' and d.start_at is not null) $$;
 -- bonus czasu po picku (ustawia admin)
 create or replace function public.draft_bonus(p_id bigint, p_team int) returns void
 language sql security definer set search_path = public as $$
   update draft_clock c set left_sec = c.left_sec + d.inc from drafts d
-    where d.id = p_id and c.draft_id = p_id and c.team = p_team and d.clock > 0 and d.inc > 0 and d.status <> 'setup'
+    where d.id = p_id and c.draft_id = p_id and c.team = p_team and d.clock > 0 and d.inc > 0
 $$;
 
 create or replace function public.draft_say(p text) returns void
