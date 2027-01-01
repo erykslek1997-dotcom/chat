@@ -1,5 +1,5 @@
 import { demoPhotos, DEMO } from './demo'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb } from './supabase'
 import { ui, Dialogs } from './ui'
@@ -276,8 +276,10 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   const setQ = (i: number, e: string) => setQuick(q => { const n = [...q]; n[i] = e; try { localStorage.setItem(QKEY, JSON.stringify(n)) } catch {} ; return n })
   const [text, setText] = useState(''); const [ann, setAnn] = useState(false)
   const [emo, setEmo] = useState(false); const [pick, setPick] = useState<number | null>(null)
-  const endRef = useRef<HTMLDivElement>(null); const inRef = useRef<HTMLInputElement>(null)
-  const atEnd = useRef(true)
+  const inRef = useRef<HTMLInputElement>(null)
+  // na dole: trzyma się najnowszych; przewinięty wyżej: zostaje tam, także po zmianie karty
+  const mainRef = useRef<HTMLElement>(null), atEnd = useRef(true), lastTop = useRef(0)
+  const stick = () => { const el = mainRef.current; if (el && atEnd.current) el.scrollTop = el.scrollHeight }
   const [reply, setReply] = useState<Msg | null>(null)
   const MYPINS = 'czat.pins.' + me
   const [myPins, setMyPins] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(MYPINS) || '[]') } catch { return [] } })
@@ -297,11 +299,11 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   const [older, setOlder] = useState(true)
   const loadOlder = async () => {
     const first = msgs[0]; if (!first) return
-    const el = document.querySelector('main'); const h = el?.scrollHeight || 0
+    const el = document.querySelector('main'); const h = el?.scrollHeight || 0, top = el?.scrollTop || 0
     const { data } = await sb.from('messages').select('*').lt('id', first.id).order('id', { ascending: false }).limit(200)
     const l = (data || []) as Msg[]; if (l.length < 200) setOlder(false)
     atEnd.current = false; add(l)
-    requestAnimationFrame(() => { if (el) el.scrollTop += el.scrollHeight - h })
+    requestAnimationFrame(() => { if (el) el.scrollTop = top + el.scrollHeight - h })
   }
   const loadAll = async (reset = false) => {
     const { data: r } = await sb.from('rooms').select('id').is('members', null).limit(1)
@@ -368,8 +370,12 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
     return () => { alive = false; sb.removeChannel(ty); if (ch) sb.removeChannel(ch); clearInterval(iv); clearTimeout(retry); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis) }
   }, [])
 
-  useEffect(() => { if (atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, out.length])
-  useEffect(() => { if (dash && atEnd.current) endRef.current?.scrollIntoView({ block: 'end' }) }, [layout.lay]) // po zmianie układu czat zostaje na dole
+  useLayoutEffect(stick, [msgs, reacs, out])
+  useLayoutEffect(() => {
+    const el = mainRef.current; if (!el) return
+    if (atEnd.current) stick(); else el.scrollTop = lastTop.current
+    const ro = new ResizeObserver(stick); ro.observe(el); return () => ro.disconnect() // klawiatura, układ
+  }, [showChat])
 
   // nowe wiadomości, gdy karta jest w tle: tytuł miga, ikonka z kropką
   const [away, setAway] = useState(0)
@@ -666,7 +672,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       {pinnedAll.length > 0 && <button className="pinbar" onClick={() => jump(pinnedAll[pinnedAll.length - 1].id)}>
         <span>📌</span><span><small>Przypięte{pinnedAll.length > 1 ? ` (${pinnedAll.length})` : ''}</small><Txt t={short(pinnedAll[pinnedAll.length - 1].body)} /></span></button>}
 
-      <><main onScroll={e => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
+      <><main ref={mainRef} onLoadCapture={stick} onScroll={e => { const el = e.currentTarget; lastTop.current = el.scrollTop; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }} onClick={() => setPick(null)}>
         {older && msgs.length >= 200 && <button className="ghost older" onClick={loadOlder}>↑ Wcześniejsze wiadomości</button>}
         {msgs.length === 0 && out.length === 0 && <p className="center muted">Jeszcze nic tu nie ma.</p>}
         {rows}
@@ -676,7 +682,6 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
             {o.failed && <button className="ghost retry" onClick={() => send(o.body, o.ann, o.reply, o.key, o.file, o.preview)}>Nie wysłano — ponów</button>}
           </div>
         ))}
-        <div ref={endRef} />
       </main>
 
       {typers.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span>{typers.map(who).join(', ')} {typers.length > 1 ? 'piszą' : 'pisze'}…</div>}

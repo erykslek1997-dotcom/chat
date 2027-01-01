@@ -160,7 +160,7 @@ button.link{font-size:13px;padding:4px 8px}
 .profile{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:8px 0}
 .profile b{font-size:20px}
 .pw .nk{display:flex;align-items:center;gap:6px}
-main{scroll-behavior:smooth;overscroll-behavior:contain}
+main{overscroll-behavior:contain}
 .row{animation:pop .18s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .mebtn{flex:1;min-width:0;max-width:none;margin-left:auto}
