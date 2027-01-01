@@ -585,5 +585,5 @@ html,body{overscroll-behavior:none}
 /* BOARD: gwiazdka „interesuje mnie” */
 .pitem{position:relative}.app .plist.plist .pstar{position:absolute;left:0;top:0;width:2.5em;height:2.8em;padding:0;background:none;border:0;border-radius:0;font-size:1em;line-height:1;color:var(--mut);opacity:.55}.app .plist.plist .pstar.on{color:#e8b93c;opacity:1}
 .app .plist.plist .prow.prow{padding-left:2.2em}.app .plist.plist .phead button:first-child{padding-left:2.9em}
-.app .plist.plist .nope .pstar{color:#d9534f;opacity:.9}.pitem.nope .prow{opacity:.4}
+.app .plist.plist .phide{align-self:flex-start;margin-top:.4em;padding:.35em .9em;background:none;border:1px solid var(--rule);border-radius:999px;font:500 1em var(--t);color:var(--mut)}@container (max-width:999px){.app .plist.plist .phide{margin:0 0 0 auto;align-self:center}}
 .pstar{z-index:1}.phead{z-index:2}
