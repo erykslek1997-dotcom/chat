@@ -123,7 +123,7 @@ export default function Board() {
               </button>
               {on && <div className="pmore">
                 <div className="pinfo"><span>{p[2]}</span><span>mecze: {p[15]}</span>
-                  <button className="phide" onClick={() => { mark(p[0], true); toggle(k) }}>{nope.has(p[0]) ? 'Przywróć' : 'Ukryj'}</button></div>
+                  <button className={'phide' + (nope.has(p[0]) ? ' back' : '')} onClick={() => { mark(p[0], true); toggle(k) }}>{nope.has(p[0]) ? 'Przywróć' : 'Ukryj'}</button></div>
                 <div className="pstats">{STATS.map(([i, t]) => <span key={i}><small>{t}</small>{fmt(p[i])}</span>)}</div>
               </div>}
             </div>)
