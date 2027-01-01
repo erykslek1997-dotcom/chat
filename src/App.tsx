@@ -205,7 +205,7 @@ function CopyLink({ pass }: { pass: string }) {
 }
 
 // własne emotki: w tekście i reakcjach zapisane jako :nazwa:
-const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg', witek: import.meta.env.BASE_URL + 'emoji/rondo.jpg', wuja: import.meta.env.BASE_URL + 'emoji/e7.jpg', kciuk: import.meta.env.BASE_URL + 'emoji/e8.webp', igor: import.meta.env.BASE_URL + 'emoji/e9.jpg' }
+const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg', witek: import.meta.env.BASE_URL + 'emoji/rondo.jpg', wuja: import.meta.env.BASE_URL + 'emoji/e7.jpg', kciuk: import.meta.env.BASE_URL + 'emoji/e8.webp', igor: import.meta.env.BASE_URL + 'emoji/e9.webp' }
 const CRE = /:([a-z0-9_]+):/gi
 function E({ e }: { e: string }) {
   const m = /^:([a-z0-9_]+):$/.exec(e)
