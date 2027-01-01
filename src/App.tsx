@@ -207,16 +207,19 @@ function CopyLink({ pass }: { pass: string }) {
 // własne emotki: w tekście i reakcjach zapisane jako :nazwa:
 const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg', witek: import.meta.env.BASE_URL + 'emoji/rondo.jpg', wuja: import.meta.env.BASE_URL + 'emoji/e7.jpg', kciuk: import.meta.env.BASE_URL + 'emoji/e8.webp', igor: import.meta.env.BASE_URL + 'emoji/e9.webp' }
 const CRE = /:([a-z0-9_]+):/gi
-function E({ e }: { e: string }) {
+const isPhoto = (src: string) => !src.endsWith('.svg') // emotka ze zdjęcia: stuknięcie powiększa
+type Zoom = (src: string) => void
+const zoomProps = (src: string, zoom?: Zoom) => zoom && isPhoto(src) ? { style: { cursor: 'zoom-in' }, onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); zoom(src) } } : {}
+function E({ e, zoom }: { e: string; zoom?: Zoom }) {
   const m = /^:([a-z0-9_]+):$/.exec(e)
-  return m && CUSTOM[m[1]] ? <img className="cemo" src={CUSTOM[m[1]]} alt={e} draggable={false} /> : <>{e}</>
+  return m && CUSTOM[m[1]] ? <img className="cemo" src={CUSTOM[m[1]]} alt={e} draggable={false} {...zoomProps(CUSTOM[m[1]], zoom)} /> : <>{e}</>
 }
-function Txt({ t }: { t: string }) {
+function Txt({ t, zoom }: { t: string; zoom?: Zoom }) {
   const out: React.ReactNode[] = []; let last = 0
   t.replace(CRE, (all, raw, i) => {
     const name = raw.toLowerCase()
     if (!CUSTOM[name]) return all
-    out.push(t.slice(last, i), <img key={i} className="cemo" src={CUSTOM[name]} alt={all} />); last = i + all.length; return all
+    out.push(t.slice(last, i), <img key={i} className="cemo" src={CUSTOM[name]} alt={all} {...zoomProps(CUSTOM[name], zoom)} />); last = i + all.length; return all
   })
   out.push(t.slice(last)); return <>{out}</>
 }
@@ -568,6 +571,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
   const gest = useRef<{ x: number; y: number; moved: boolean; timer?: number } | null>(null)
   const [swipe, setSwipe] = useState<{ id: number; dx: number } | null>(null)
   const swipeRef = useRef(swipe); swipeRef.current = swipe
+  const emoZoom = (src: string) => { if (!gest.current?.moved) zoom(src) } // przytrzymanie dalej otwiera menu
   const press = (m: Msg) => m.deleted ? {} : ({
     onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); if (gest.current?.moved) return; setPick(pick === m.id ? null : m.id) },
     onContextMenu: (ev: React.MouseEvent) => { ev.preventDefault(); setPick(m.id) },
@@ -631,7 +635,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       const picker = pick === m.id && actions(m)
       const marks = <>{m.pinned && <span className="pin">📌</span>}{myPins.includes(m.id) && <span className="pin">🔖</span>}</>
       if (m.sys) return <div key={m.id} id={'m' + m.id} className="sysrow"><div className="sys" onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}>🏀 {m.body}<time>{hhmm(m.created_at)}</time></div>{picker}{reactBar}</div>
-      if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} />{picker}{reactBar}</div>
+      if (m.ann) return <div key={m.id} id={'m' + m.id} className={'ann' + (flash === m.id ? ' flash' : '')} onClick={ev => { ev.stopPropagation(); setPick(pick === m.id ? null : m.id) }}><small>Ogłoszenie · {hhmm(m.created_at)} {marks}</small>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} zoom={emoZoom} />{picker}{reactBar}</div>
       return (
         <div key={m.id} id={'m' + m.id} className={'row ' + (mine ? 'mine' : '') + (first ? ' first' : '') + (last ? ' last' : '') + (flash === m.id ? ' flash' : '')}>
           {showName && <small className={'name' + (m.team === 0 ? ' adm' : '')}>{who(m.team)}</small>}
@@ -639,7 +643,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
             {!mine && <span className="avslot">{last && <Av t={m.team} zoom={zoom} />}</span>}
             {swipe?.id === m.id && <span className="swipehint" style={{ opacity: swipe.dx / 60 }}>↩︎</span>}
             <div className={'bubble' + (m.deleted ? ' del' : '')} style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} {...press(m)}>
-              {m.deleted ? <i>wiadomość usunięta</i> : <>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} /></>}
+              {m.deleted ? <i>wiadomość usunięta</i> : <>{quote(m.reply_to)}{m.image && pic(photoUrl(m.image))}<Txt t={m.body} zoom={emoZoom} /></>}
               <time>{marks}{m.edited_at && !m.deleted ? 'edytowano · ' : ''}{hhmm(m.created_at)}</time></div>
           </div>
           {picker}{reactBar}
@@ -729,7 +733,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
           {reacFor(whoMsg).length === 0 && <p className="muted">Brak reakcji.</p>}
           {reacFor(whoMsg).map(([e, ts]) => (
             <div key={e} className="whorow">
-              <span className="big"><E e={e} /></span>
+              <span className="big"><E e={e} zoom={zoom} /></span>
               <span className="teams">{ts.slice().sort((a, b) => a - b).map(t => <span key={t} className={t === me ? 'me2' : ''}>{who(t)}</span>)}</span>
               <button className={ts.includes(me) ? 'ghost danger' : 'ghost'} onClick={() => react(whoMsg, e)}>{ts.includes(me) ? 'Zdejmij' : 'Też'}</button>
             </div>
