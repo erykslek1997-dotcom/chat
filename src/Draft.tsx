@@ -137,8 +137,8 @@ export default function Draft({ me }: { me: number }) {
   const cell = (k: number) => {
     const p = byNo.get(k); const isCur = curNo > 0 && k === curNo
     const click = admin ? async () => {
-      const v = await ui.prompt(`Pick ${k} (#${teamOf(d!, k)}) — wpisz zawodnika` + (p?.player ? ' (puste = wyczyść)' : ''), p?.player || '')
-      if (v === null) return
+      const v = await ui.prompt(`Pick ${k} (#${teamOf(d!, k)}) — ${p?.player ? 'zmień' : 'wpisz'} zawodnika`, p?.player || '')
+      if (!v?.trim() || v.trim() === p?.player) return // picka nie da się cofnąć, tylko zmienić gracza
       err((await sb.rpc('draft_admin_pick', { p_id: d!.id, p_no: k, p_player: v })).error)
     } : undefined
     return <>
@@ -231,7 +231,6 @@ function DAdmin({ d, taken, onNew }: { d: D | null; taken: Set<string>; onNew: (
         {d.status === 'setup' && <button onClick={() => call('draft_status', { p_id: d.id, p_status: 'live' }, 'Start draftu? Zegar ruszy dla #1.')}>▶ Start</button>}
         {d.status === 'live' && <button onClick={() => call('draft_status', { p_id: d.id, p_status: 'paused' })}>⏸ Pauza</button>}
         {d.status === 'paused' && <button onClick={() => call('draft_status', { p_id: d.id, p_status: 'live' })}>▶ Wznów</button>}
-        <button className="ghost danger" onClick={() => call('draft_undo', { p_id: d.id }, 'Cofnąć ostatni pick?')}>↶ Cofnij pick</button>
       </div>
       {d.status === 'setup' && <div className="line wrap">
         <span>{d.start_at ? 'Zegar ruszy: ' + day(d.start_at) : 'Start zegara'}</span>
