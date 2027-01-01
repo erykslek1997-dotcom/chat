@@ -224,8 +224,8 @@ function Txt({ t, zoom }: { t: string; zoom?: Zoom }) {
   out.push(t.slice(last)); return <>{out}</>
 }
 const EMOJI = ['🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
-// panel emotek: na górze własne (każda z CUSTOM), pod nimi zwykłe
-const MAGIC = Object.keys(CUSTOM).map(n => `:${n}:`)
+// panel emotek: na górze własne ze zdjęć (rysunkowe .svg zostają tylko dla starych wiadomości), pod nimi zwykłe
+const MAGIC = Object.keys(CUSTOM).filter(n => isPhoto(CUSTOM[n])).map(n => `:${n}:`)
 const Emojis = ({ on, cls = '' }: { on: (e: string) => void; cls?: string }) => (
   <div className={'emoji' + cls}>{[MAGIC, EMOJI].map((l, i) => [<small key={i}>{i ? 'ZWYKŁE' : 'MAGICZNA'}</small>, l.map(e => <button key={e} type="button" onClick={() => on(e)}><E e={e} /></button>)])}</div>
 )
