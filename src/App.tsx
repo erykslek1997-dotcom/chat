@@ -205,21 +205,22 @@ function CopyLink({ pass }: { pass: string }) {
 }
 
 // własne emotki: w tekście i reakcjach zapisane jako :nazwa:
-const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg' }
-const CRE = /:([a-z0-9_]+):/g
+const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg', witek: import.meta.env.BASE_URL + 'emoji/rondo.jpg' }
+const CRE = /:([a-z0-9_]+):/gi
 function E({ e }: { e: string }) {
   const m = /^:([a-z0-9_]+):$/.exec(e)
   return m && CUSTOM[m[1]] ? <img className="cemo" src={CUSTOM[m[1]]} alt={e} draggable={false} /> : <>{e}</>
 }
 function Txt({ t }: { t: string }) {
   const out: React.ReactNode[] = []; let last = 0
-  t.replace(CRE, (all, name, i) => {
+  t.replace(CRE, (all, raw, i) => {
+    const name = raw.toLowerCase()
     if (!CUSTOM[name]) return all
     out.push(t.slice(last, i), <img key={i} className="cemo" src={CUSTOM[name]} alt={all} />); last = i + all.length; return all
   })
   out.push(t.slice(last)); return <>{out}</>
 }
-const EMOJI = [':ziom:',':dusi:',':kumpel:',':konstytucja:',':flaszka:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+const EMOJI = [':ziom:',':dusi:',':kumpel:',':konstytucja:',':flaszka:',':witek:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
 const QUICK0 = ['👍','😂','❤️','😮','😡','👀']
 const QKEY = 'czat.quick.v1'
 const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getItem(QKEY) || ''); return Array.isArray(q) && q.length === 6 ? q : QUICK0 } catch { return QUICK0 } }
