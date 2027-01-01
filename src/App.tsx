@@ -223,7 +223,12 @@ function Txt({ t, zoom }: { t: string; zoom?: Zoom }) {
   })
   out.push(t.slice(last)); return <>{out}</>
 }
-const EMOJI = [':ziom:',':dusi:',':kumpel:',':konstytucja:',':flaszka:',':witek:',':wuja:',':kciuk:',':igor:',':prabut:',':bini:',':rookas:',':chylu:',':spoceniec:',':duzy:',':dyktator:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+const EMOJI = ['🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+// panel emotek: na górze własne (każda z CUSTOM), pod nimi zwykłe
+const MAGIC = Object.keys(CUSTOM).map(n => `:${n}:`)
+const Emojis = ({ on, cls = '' }: { on: (e: string) => void; cls?: string }) => (
+  <div className={'emoji' + cls}>{[MAGIC, EMOJI].map((l, i) => [<small key={i}>{i ? 'ZWYKŁE' : 'MAGICZNA'}</small>, l.map(e => <button key={e} type="button" onClick={() => on(e)}><E e={e} /></button>)])}</div>
+)
 const QUICK0 = ['👍','😂','❤️','😮','😡','👀']
 const QKEY = 'czat.quick.v1'
 const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getItem(QKEY) || ''); return Array.isArray(q) && q.length === 6 ? q : QUICK0 } catch { return QUICK0 } }
@@ -692,7 +697,7 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       {typers.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span>{typers.map(who).join(', ')} {typers.length > 1 ? 'piszą' : 'pisze'}…</div>}
       {editing && <div className="replying"><div><small>Edytujesz wiadomość</small><Txt t={short(editing.body)} /></div><button className="ghost" onClick={() => { setEditing(null); setText('') }}>✕</button></div>}
       {reply && <div className="replying"><div><small>Odpowiedź do: {who(reply.team)}</small><Txt t={short(reply.body)} /></div><button className="ghost" onClick={() => setReply(null)}>✕</button></div>}
-      {emo && <div className="emoji">{EMOJI.map(e => <button key={e} type="button" onClick={() => insertEmoji(e)}><E e={e} /></button>)}</div>}
+      {emo && <Emojis on={insertEmoji} />}
       <form className="compose" onSubmit={submit}>
         {admin && <button type="button" className={'annbtn' + (ann ? ' on' : '')} onClick={() => setAnn(a => !a)} title="Ogłoszenie">📣</button>}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
@@ -742,14 +747,14 @@ function ChatInner({ me, team, nv, reloadNames, onOut, onKicked }: { me: number;
       )}
       {more !== null && (
         <Sheet onClose={() => setMore(null)} title="Reakcja">
-          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { react(more, e); setMore(null) }}><E e={e} /></button>)}</div>
+          <Emojis cls=" sheetgrid" on={e => { react(more, e); setMore(null) }} />
         </Sheet>
       )}
       {sheet === 'quick' && (
         <Sheet onClose={() => setSheet('')} title="Szybkie reakcje">
           <p className="muted">Stuknij miejsce, potem emotkę, którą chcesz tam mieć.</p>
           <div className="slots">{QUICK.map((e, i) => <button key={i} className={i === slot ? 'on' : ''} onClick={() => setSlot(i)}><E e={e} /></button>)}</div>
-          <div className="emoji sheetgrid">{EMOJI.map(e => <button key={e} onClick={() => { setQ(slot, e); setSlot(s => (s + 1) % 6) }}><E e={e} /></button>)}</div>
+          <Emojis cls=" sheetgrid" on={e => { setQ(slot, e); setSlot(s => (s + 1) % 6) }} />
           <button className="ghost" onClick={() => { setQuick(QUICK0); try { localStorage.removeItem(QKEY) } catch {} }}>Przywróć domyślne</button>
         </Sheet>
       )}
