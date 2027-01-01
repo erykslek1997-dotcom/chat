@@ -26,7 +26,8 @@ export function findPlayer(text: string): number {
   return inside.length === 1 ? inside[0] : -1
 }
 
-const STARS = 'czat.gwiazdki' // tylko w tym urządzeniu: nikt inny (także admin) nie widzi, kto kogo obserwuje
+const STARS = 'czat.gwiazdki', NOPES = 'czat.krzyzyki' // tylko w tym urządzeniu: nikt inny (także admin) nie widzi, kto kogo obserwuje
+const readMarks = (k: string): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')) } catch { return new Set() } }
 
 // karta BOARD: lista graczy do wyboru; wybrani w najnowszym drafcie są skreśleni
 export default function Board() {
@@ -34,9 +35,13 @@ export default function Board() {
   const [q, setQ] = useState('')
   const [pos, setPos] = useState('')
   const [rook, setRook] = useState(false)
-  const [star, setStar] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(STARS) || '[]')) } catch { return new Set() } })
-  const [only, setOnly] = useState(false)
-  const mark = (n: string) => { const s = new Set(star); if (!s.delete(n)) s.add(n); setStar(s); try { localStorage.setItem(STARS, JSON.stringify([...s])) } catch { /* bez zapisu */ } }
+  const [star, setStar] = useState(() => readMarks(STARS)), [nope, setNope] = useState(() => readMarks(NOPES))
+  const [only, setOnly] = useState(false), [hide, setHide] = useState(false)
+  const mark = (n: string) => { // ☆ → ★ → ✕ → ☆
+    const s = new Set(star), x = new Set(nope)
+    if (s.delete(n)) x.add(n); else if (!x.delete(n)) s.add(n)
+    setStar(s); setNope(x); try { localStorage.setItem(STARS, JSON.stringify([...s])); localStorage.setItem(NOPES, JSON.stringify([...x])) } catch { /* bez zapisu */ }
+  }
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [open, setOpen] = useState<Set<number>>(new Set())
@@ -67,19 +72,19 @@ export default function Board() {
     const s = norm(q), { i, d } = sort, num = (v: string, e: number) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : e }
     const lo = num(from, -Infinity), hi = num(to, Infinity)
     return PLAYERS.map((_, k) => k)
-      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!only || star.has(PLAYERS[k][0])) && (!rook || ROOKIES.has(PLAYERS[k][0])) && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
+      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!only || star.has(PLAYERS[k][0])) && (!hide || !nope.has(PLAYERS[k][0])) && (!rook || ROOKIES.has(PLAYERS[k][0])) && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
       .sort((a, b) => {
         if (!i) return PLAYERS[a][0].localeCompare(PLAYERS[b][0], 'pl') * d
         if (i === 1) return (POS.indexOf(PLAYERS[a][1].split('/')[0]) - POS.indexOf(PLAYERS[b][1].split('/')[0])) * d || (PLAYERS[b][CAP] as number) - (PLAYERS[a][CAP] as number)
         const x = PLAYERS[a][i] as number | null, y = PLAYERS[b][i] as number | null
         return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * d || (PLAYERS[b][4] as number) - (PLAYERS[a][4] as number)
       })
-  }, [q, pos, rook, only, star, sort, from, to])
+  }, [q, pos, rook, only, star, hide, nope, sort, from, to])
   const head = (i: number, t: string) => (
     <button className={sort.i === i ? 'on' : ''} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
       {t}<span className="arrow">{sort.i === i && sort.d > 0 ? '▴' : '▾'}</span></button>)
   const toggle = (k: number) => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })
-  const clear = () => { setQ(''); setPos(''); setRook(false); setOnly(false); setFrom(''); setTo(''); setStat(0); setSort({ i: CAP, d: -1 }) }
+  const clear = () => { setQ(''); setPos(''); setRook(false); setOnly(false); setHide(false); setFrom(''); setTo(''); setStat(0); setSort({ i: CAP, d: -1 }) }
 
   return (
     <div className="plist">
@@ -95,8 +100,9 @@ export default function Board() {
           <div className="pcap"><span className="flabel">CAP</span>
             <input value={from} onChange={e => setFrom(e.target.value)} inputMode="decimal" placeholder="od" aria-label="CAP od" /><span>–</span>
             <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" /></div>
-          <label className="prook"><input type="checkbox" checked={rook} onChange={e => setRook(e.target.checked)} /> Tylko rookie</label>
-          <label className="prook"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> Tylko ★</label>
+          <label className="prook"><input type="checkbox" checked={rook} onChange={e => setRook(e.target.checked)} /> Rookie</label>
+          <label className="prook"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> ★</label>
+          <label className="prook"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Bez ✕</label>
         </div>
         <div className="frow"><span className="flabel">Pozycja</span>
           <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'Wszyscy'}</button>)}</div>
@@ -109,8 +115,8 @@ export default function Board() {
         {rows.map(k => {
           const p = PLAYERS[k], on = open.has(k)
           return (
-            <div key={k} className={'pitem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
-              <button className={'pstar' + (star.has(p[0]) ? ' on' : '')} aria-pressed={star.has(p[0])} aria-label={'Obserwuj: ' + p[0]} onClick={() => mark(p[0])}>{star.has(p[0]) ? '★' : '☆'}</button>
+            <div key={k} className={'pitem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '') + (nope.has(p[0]) ? ' nope' : '')}>
+              <button className={'pstar' + (star.has(p[0]) ? ' on' : '')} aria-label={p[0] + (star.has(p[0]) ? ': interesuje mnie' : nope.has(p[0]) ? ': nie interesuje mnie' : ': bez oznaczenia')} onClick={() => mark(p[0])}>{star.has(p[0]) ? '★' : nope.has(p[0]) ? '✕' : '☆'}</button>
               <button className="prow" aria-expanded={on} onClick={() => toggle(k)}>
                 <span className="chev">▸</span><span className="pname"><span>{p[0]}</span>{ROOKIES.has(p[0]) && <small className="tag">rookie</small>}</span>
                 <span className="pp">{p[1]}</span>{stat > 0 && <span className="ps">{fmt(p[stat])}</span>}<span className="pc">{fmt(p[CAP])}</span>
