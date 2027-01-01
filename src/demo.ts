@@ -92,6 +92,11 @@ if (DEMO) {
         msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: say(draft.cur), created_at: new Date().toISOString() })
         advance(); refresh(); return null
       }
+      case 'draft_fix': {
+        const x = picks.find(p => p.no === a.p_no && p.team === ME); if (!x) throw new Error('To nie Twój pick.')
+        const was = x.player; x.player = check(a.p_player)
+        msgs.push({ id: ++mid, room_id: 'r', team: 0, ann: false, sys: true, body: `#${ME} zmienił pick ${a.p_no}: ${was} → ${x.player}`, created_at: new Date().toISOString() }); refresh(); return null
+      }
       case 'draft_wish_get': return [{ list: wish, auto: false }]
       case 'draft_wish_set': wish = a.p_list || wish; return null
       case 'rot_set': case 'sq_set': {

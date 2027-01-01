@@ -136,14 +136,15 @@ export default function Draft({ me }: { me: number }) {
 
   const cell = (k: number) => {
     const p = byNo.get(k); const isCur = curNo > 0 && k === curNo
-    const click = admin ? async () => {
+    const mine = !admin && p?.team === me && !!p?.player // swój pick każdy poprawia sam
+    const click = admin || mine ? async () => {
       const v = await ui.prompt(`Pick ${k} (#${teamOf(d!, k)}) — ${p?.player ? 'zmień' : 'wpisz'} zawodnika`, p?.player || '')
       if (!v?.trim() || v.trim() === p?.player) return // picka nie da się cofnąć, tylko zmienić gracza
-      err((await sb.rpc('draft_admin_pick', { p_id: d!.id, p_no: k, p_player: v })).error)
+      err((await sb.rpc(admin ? 'draft_admin_pick' : 'draft_fix', { p_id: d!.id, p_no: k, p_player: v })).error)
     } : undefined
     return <>
       <td className="lp">{k}</td>
-      <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin ? ' tap' : '')} title={p && !p.skipped ? hhmm(p.at) + (p.from_list ? ' · z listy' : '') : undefined} onClick={click}>
+      <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin || mine ? ' tap' : '')} title={p && !p.skipped ? hhmm(p.at) + (p.from_list ? ' · z listy' : '') : undefined} onClick={click}>
         {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur && myTurn && !admin ? <form onSubmit={pick} className="inpick">
           <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
           : isCur ? '⏳' : ''}</td>

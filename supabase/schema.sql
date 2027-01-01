@@ -622,6 +622,23 @@ begin
   perform public.draft_say('#' || t || ' dobrał pick ' || p_no || ': ' || pl);
 end $$;
 
+-- pomyłka: gracz sam zmienia zawodnika w swoim picku; czas i kolejka bez zmian, na czacie zostaje ślad
+create or replace function public.draft_fix(p_id bigint, p_no int, p_player text) returns void
+language plpgsql security definer set search_path = public as $$
+declare t int := public.my_team(); pl text := trim(coalesce(p_player, '')); was text; why text;
+begin
+  if t is null then raise exception 'brak dostępu'; end if;
+  perform 1 from drafts where id = p_id for update;
+  select player into was from draft_picks where draft_id = p_id and no = p_no and team = t and player is not null;
+  if was is null then raise exception 'To nie Twój pick.'; end if;
+  if char_length(pl) not between 1 and 60 then raise exception 'Wpisz zawodnika.'; end if;
+  pl := coalesce(public.draft_find(pl), pl);
+  if lower(pl) = lower(was) then return; end if;
+  why := public.draft_no(p_id, t, p_no, pl); if why is not null then raise exception '%', why; end if;
+  update draft_picks set player = pl, from_list = false where draft_id = p_id and no = p_no;
+  perform public.draft_say('#' || t || ' zmienił pick ' || p_no || ': ' || was || ' → ' || pl);
+end $$;
+
 -- lista życzeń: widzi i zmienia tylko własny zespół
 create or replace function public.draft_wish_get(p_id bigint) returns table (list text[], auto boolean)
 language sql stable security definer set search_path = public as $$
@@ -2148,7 +2165,7 @@ grant execute on function
   public.send(uuid, text, boolean, bigint, text), public.react(bigint, text), public.pin(bigint, boolean),
   public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int),
-  public.in_game(), public.draft_pick(bigint, text), public.draft_tick(bigint), public.draft_fill(bigint, int, text),
+  public.in_game(), public.draft_pick(bigint, text), public.draft_tick(bigint), public.draft_fill(bigint, int, text), public.draft_fix(bigint, int, text),
   public.draft_wish_get(bigint), public.draft_wish_set(bigint, text[], boolean), public.admin_wishes(bigint),
   public.draft_create(text, int, text, int, int), public.draft_set_inc(bigint, int), public.draft_set_start(bigint, timestamptz), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
   public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint),
