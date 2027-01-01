@@ -26,12 +26,17 @@ export function findPlayer(text: string): number {
   return inside.length === 1 ? inside[0] : -1
 }
 
+const STARS = 'czat.gwiazdki' // tylko w tym urządzeniu: nikt inny (także admin) nie widzi, kto kogo obserwuje
+
 // karta BOARD: lista graczy do wyboru; wybrani w najnowszym drafcie są skreśleni
 export default function Board() {
   const [out, setOut] = useState<Set<number>>(new Set())
   const [q, setQ] = useState('')
   const [pos, setPos] = useState('')
   const [rook, setRook] = useState(false)
+  const [star, setStar] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(STARS) || '[]')) } catch { return new Set() } })
+  const [only, setOnly] = useState(false)
+  const mark = (n: string) => { const s = new Set(star); if (!s.delete(n)) s.add(n); setStar(s); try { localStorage.setItem(STARS, JSON.stringify([...s])) } catch { /* bez zapisu */ } }
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [open, setOpen] = useState<Set<number>>(new Set())
@@ -62,19 +67,19 @@ export default function Board() {
     const s = norm(q), { i, d } = sort, num = (v: string, e: number) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : e }
     const lo = num(from, -Infinity), hi = num(to, Infinity)
     return PLAYERS.map((_, k) => k)
-      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!rook || ROOKIES.has(PLAYERS[k][0])) && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
+      .filter(k => (PLAYERS[k][15] as number) >= GAMES && (!only || star.has(PLAYERS[k][0])) && (!rook || ROOKIES.has(PLAYERS[k][0])) && (!pos || PLAYERS[k][1].split('/').includes(pos)) && (!s || NORM[k].includes(s)) && (PLAYERS[k][CAP] as number) >= lo && (PLAYERS[k][CAP] as number) <= hi)
       .sort((a, b) => {
         if (!i) return PLAYERS[a][0].localeCompare(PLAYERS[b][0], 'pl') * d
         if (i === 1) return (POS.indexOf(PLAYERS[a][1].split('/')[0]) - POS.indexOf(PLAYERS[b][1].split('/')[0])) * d || (PLAYERS[b][CAP] as number) - (PLAYERS[a][CAP] as number)
         const x = PLAYERS[a][i] as number | null, y = PLAYERS[b][i] as number | null
         return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * d || (PLAYERS[b][4] as number) - (PLAYERS[a][4] as number)
       })
-  }, [q, pos, rook, sort, from, to])
+  }, [q, pos, rook, only, star, sort, from, to])
   const head = (i: number, t: string) => (
     <button className={sort.i === i ? 'on' : ''} onClick={() => setSort(s => s.i === i ? { i, d: s.d < 0 ? 1 : -1 } : { i, d: i > 1 ? -1 : 1 })}>
       {t}<span className="arrow">{sort.i === i && sort.d > 0 ? '▴' : '▾'}</span></button>)
   const toggle = (k: number) => setOpen(o => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })
-  const clear = () => { setQ(''); setPos(''); setRook(false); setFrom(''); setTo(''); setStat(0); setSort({ i: CAP, d: -1 }) }
+  const clear = () => { setQ(''); setPos(''); setRook(false); setOnly(false); setFrom(''); setTo(''); setStat(0); setSort({ i: CAP, d: -1 }) }
 
   return (
     <div className="plist">
@@ -91,6 +96,7 @@ export default function Board() {
             <input value={from} onChange={e => setFrom(e.target.value)} inputMode="decimal" placeholder="od" aria-label="CAP od" /><span>–</span>
             <input value={to} onChange={e => setTo(e.target.value)} inputMode="decimal" placeholder="do" aria-label="CAP do" /></div>
           <label className="prook"><input type="checkbox" checked={rook} onChange={e => setRook(e.target.checked)} /> Tylko rookie</label>
+          <label className="prook"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> Tylko ★</label>
         </div>
         <div className="frow"><span className="flabel">Pozycja</span>
           <div className="ppos">{POS.map(p => <button key={p} className={p === pos ? 'on' : ''} onClick={() => setPos(p)}>{p || 'Wszyscy'}</button>)}</div>
@@ -99,11 +105,12 @@ export default function Board() {
       </div>
       <div className={'pshell' + (stat ? ' st' : '')}>
         <div className="phead">{head(0, 'Zawodnik')}{head(1, 'Poz')}{stat > 0 && head(stat, STATS.find(x => x[0] === stat)![1])}{head(CAP, 'CAP')}</div>
-        {rows.length === 0 && <p className="pempty">Nikt nie pasuje do tych filtrów.</p>}
+        {rows.length === 0 && <p className="pempty">{only && !star.size ? 'Stuknij ☆ przy graczu, żeby go tu mieć.' : 'Nikt nie pasuje do tych filtrów.'}</p>}
         {rows.map(k => {
           const p = PLAYERS[k], on = open.has(k)
           return (
             <div key={k} className={'pitem' + (out.has(k) ? ' out' : '') + (on ? ' open' : '')}>
+              <button className={'pstar' + (star.has(p[0]) ? ' on' : '')} aria-pressed={star.has(p[0])} aria-label={'Obserwuj: ' + p[0]} onClick={() => mark(p[0])}>{star.has(p[0]) ? '★' : '☆'}</button>
               <button className="prow" aria-expanded={on} onClick={() => toggle(k)}>
                 <span className="chev">▸</span><span className="pname"><span>{p[0]}</span>{ROOKIES.has(p[0]) && <small className="tag">rookie</small>}</span>
                 <span className="pp">{p[1]}</span>{stat > 0 && <span className="ps">{fmt(p[stat])}</span>}<span className="pc">{fmt(p[CAP])}</span>

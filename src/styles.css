@@ -582,3 +582,6 @@ html,body{overscroll-behavior:none}
 .repbar button{background:none;color:var(--text);font-size:15px;font-weight:400;padding:10px 14px}.repbar button:first-child{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .repbar small{display:block;color:var(--muted);font-size:12px}
 .viewer img.big{width:min(88vw,80vh,512px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px}
+/* BOARD: gwiazdka „interesuje mnie” */
+.pitem{position:relative}.app .plist.plist .pstar{position:absolute;left:0;top:0;width:2.5em;height:2.8em;padding:0;background:none;border:0;border-radius:0;font-size:1em;line-height:1;color:var(--mut);opacity:.55}.app .plist.plist .pstar.on{color:#e8b93c;opacity:1}
+.app .plist.plist .prow.prow{padding-left:2.2em}.app .plist.plist .phead button:first-child{padding-left:2.9em}
