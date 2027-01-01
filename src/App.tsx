@@ -205,7 +205,7 @@ function CopyLink({ pass }: { pass: string }) {
 }
 
 // własne emotki: w tekście i reakcjach zapisane jako :nazwa:
-const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg', witek: import.meta.env.BASE_URL + 'emoji/rondo.jpg', wuja: import.meta.env.BASE_URL + 'emoji/e7.jpg', kciuk: import.meta.env.BASE_URL + 'emoji/e8.webp', igor: import.meta.env.BASE_URL + 'emoji/e9.webp' }
+const CUSTOM: Record<string, string> = { ziom: import.meta.env.BASE_URL + 'emoji/ziom.svg', dusi: import.meta.env.BASE_URL + 'emoji/choke.svg', kumpel: import.meta.env.BASE_URL + 'emoji/kumpel.png', konstytucja: import.meta.env.BASE_URL + 'emoji/konstytucja.svg', flaszka: import.meta.env.BASE_URL + 'emoji/flaszka.svg', witek: import.meta.env.BASE_URL + 'emoji/rondo.jpg', wuja: import.meta.env.BASE_URL + 'emoji/e7.jpg', kciuk: import.meta.env.BASE_URL + 'emoji/e8.webp', igor: import.meta.env.BASE_URL + 'emoji/e9.webp', prabut: import.meta.env.BASE_URL + 'emoji/e10.jpg' }
 const CRE = /:([a-z0-9_]+):/gi
 const isPhoto = (src: string) => !src.endsWith('.svg') // emotka ze zdjęcia: stuknięcie powiększa
 type Zoom = (src: string) => void
@@ -223,7 +223,7 @@ function Txt({ t, zoom }: { t: string; zoom?: Zoom }) {
   })
   out.push(t.slice(last)); return <>{out}</>
 }
-const EMOJI = [':ziom:',':dusi:',':kumpel:',':konstytucja:',':flaszka:',':witek:',':wuja:',':kciuk:',':igor:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
+const EMOJI = [':ziom:',':dusi:',':kumpel:',':konstytucja:',':flaszka:',':witek:',':wuja:',':kciuk:',':igor:',':prabut:','🍆','😈','🥶','🤓','🥸','🤯','🫪','😩','😬','😎','😱','🗿','😼','🤝','🥵','🤬','🫨','✅','☠️','🤡','😜','🧐','🥀','🚬','😂','🤣','😅','😊','😍','😘','🤔','🙄','😏','😭','😡','🥳','🤫','🤐','😴','💀','👻','👀','🙈','🙏','👍','👎','👏','💪','✌️','🤞','🖕','❤️','💔','🔥','💯','❌','⚠️','🎉','🏆','🎲','🕵️','🗡️','💣','🍀','⏳']
 const QUICK0 = ['👍','😂','❤️','😮','😡','👀']
 const QKEY = 'czat.quick.v1'
 const readQuick = (): string[] => { try { const q = JSON.parse(localStorage.getItem(QKEY) || ''); return Array.isArray(q) && q.length === 6 ? q : QUICK0 } catch { return QUICK0 } }
