@@ -587,3 +587,4 @@ html,body{overscroll-behavior:none}
 .app .plist.plist .prow.prow{padding-left:2.2em}.app .plist.plist .phead button:first-child{padding-left:2.9em}
 .app .plist.plist .phide{align-self:flex-start;margin-top:.5em;padding:.5em 1.1em;background:#c8453f;border:0;border-radius:8px;font:600 1.05em/1.2 'Public Sans',sans-serif;color:#fff}.app .plist.plist .phide.back{background:var(--acc);color:#10151a}@container (max-width:999px){.app .plist.plist .phide{margin:0 0 0 auto;align-self:center}.pinfo{align-items:center}}
 .pstar{z-index:1}.phead{z-index:2}
+.wishes>div{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}.wishes b{flex:0 0 3em}.wishes small{display:block;color:var(--muted);font-weight:400}.wishes s{opacity:.5}

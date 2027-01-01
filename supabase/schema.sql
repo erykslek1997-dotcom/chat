@@ -642,6 +642,15 @@ begin
   end if;
 end $$;
 
+-- podgląd list dla admina (gdy komuś coś nie działa); w trybie „Gram z wami” zablokowany
+create or replace function public.admin_wishes(p_id bigint) returns table (team int, list text[], auto boolean)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.need_admin();
+  if (select c.anon from config c where c.id = 1) then raise exception 'Wyłącz „Gram z wami”, żeby zobaczyć listy graczy.'; end if;
+  return query select w.team, w.list, w.auto from draft_wish w where w.draft_id = p_id order by w.team;
+end $$;
+
 -- ===== draft: admin =====
 drop function if exists public.draft_create(text, int, text, int);
 create or replace function public.draft_create(p_name text, p_rounds int, p_mode text, p_min int, p_inc int default 0) returns bigint
@@ -2140,7 +2149,7 @@ grant execute on function
   public.admin_passwords(), public.admin_state(), public.admin_set_anon(boolean), public.admin_set_draw(boolean),
   public.admin_set_teams(int), public.admin_new_passwords(), public.admin_wipe(), public.admin_team_pass(int),
   public.in_game(), public.draft_pick(bigint, text), public.draft_tick(bigint), public.draft_fill(bigint, int, text),
-  public.draft_wish_get(bigint), public.draft_wish_set(bigint, text[], boolean),
+  public.draft_wish_get(bigint), public.draft_wish_set(bigint, text[], boolean), public.admin_wishes(bigint),
   public.draft_create(text, int, text, int, int), public.draft_set_inc(bigint, int), public.draft_set_start(bigint, timestamptz), public.draft_status(bigint, text), public.draft_admin_pick(bigint, int, text),
   public.draft_undo(bigint), public.draft_add_time(bigint, int, int), public.draft_delete(bigint),
   public.chat_id(), public.team_names(), public.my_nick(), public.admin_names(), public.set_avatar(text),

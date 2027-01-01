@@ -188,7 +188,7 @@ export default function Draft({ me }: { me: number }) {
         {admin && <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab(tab === 'admin' ? '' : 'admin')}>⚙ Admin</button>}
       </div>
       {tab === 'wish' && d && <Wish d={d} taken={taken} />}
-      {tab === 'admin' && <DAdmin d={d} onNew={id => { setSel(id); loadList() }} />}
+      {tab === 'admin' && <DAdmin d={d} taken={taken} onNew={id => { setSel(id); loadList() }} />}
     </div>
   )
 }
@@ -205,7 +205,7 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
   }
   const lines = t.split('\n').map(x => x.trim()).filter(Boolean)
   return <section className="wish">
-    <p className="muted">Jeden zawodnik w linii, w kolejności. Widzisz ją tylko Ty. Z włączonym „auto” w Twojej turze system od razu bierze pierwszego wolnego z listy — bez zużywania czasu (pick z gwiazdką).</p>
+    <p className="muted">Jeden zawodnik w linii, w kolejności. Inni gracze jej nie widzą, może ją zobaczyć tylko admin. Z włączonym „auto” w Twojej turze system od razu bierze pierwszego wolnego z listy — bez zużywania czasu (pick z gwiazdką).</p>
     <textarea rows={8} value={t} onChange={e => setT(e.target.value)} />
     {lines.some(x => taken.has(x.toLowerCase())) && <p className="muted small">Już wybrani: {lines.filter(x => taken.has(x.toLowerCase())).join(', ')}</p>}
     <label className="check"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Auto: wybieraj za mnie z listy</label>
@@ -213,13 +213,16 @@ function Wish({ d, taken }: { d: D; taken: Set<string> }) {
   </section>
 }
 
-function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
+function DAdmin({ d, taken, onNew }: { d: D | null; taken: Set<string>; onNew: (id: number) => void }) {
   const [name, setName] = useState(''); const [rounds, setRounds] = useState(10); const [mode, setMode] = useState<'abab' | 'abba'>('abba'); const [min, setMin] = useState(480)
   const [team, setTeam] = useState(1); const [add, setAdd] = useState(10)
   const FIRST = Date.now() < Date.parse('2027-01-02T12:42') ? '2027-01-02T12:42' : ''
   const [at, setAt] = useState(FIRST), [newAt, setNewAt] = useState(FIRST)
   const future = (v: string) => { if (Date.parse(v) > Date.now()) return true; ui.alert('Ta data już minęła.'); return false }
   const [inc, setInc] = useState(20); const [inc2, setInc2] = useState<number | null>(null)
+  const [wishes, setWishes] = useState<{ team: number; list: string[]; auto: boolean }[] | null>(null)
+  useEffect(() => setWishes(null), [d?.id])
+  const showWishes = async () => { if (wishes) return setWishes(null); const { data, error } = await sb.rpc('admin_wishes', { p_id: d!.id }); if (err(error)) setWishes(data as any) }
   const call = async (fn: string, args: object, ask?: string) => { if (ask && !await ui.confirm(ask)) return; err((await sb.rpc(fn, args)).error) }
   return <section className="dadmin">
     {d && d.status !== 'done' && <>
@@ -248,6 +251,8 @@ function DAdmin({ d, onNew }: { d: D | null; onNew: (id: number) => void }) {
         <button onClick={() => call('draft_add_time', { p_id: d.id, p_team: team, p_min: add })}>Dodaj</button>
       </div>}
     </>}
+    {d && <button className="ghost" onClick={showWishes}>{wishes ? 'Zamknij listy graczy' : 'Pokaż listy graczy'}</button>}
+    {wishes && (wishes.length ? <div className="wishes">{wishes.map(w => <div key={w.team}><b>#{w.team}{w.auto && <small> auto</small>}</b><span>{w.list.length ? w.list.map((x, i) => <span key={i}>{i > 0 && ', '}{taken.has(x.toLowerCase()) ? <s>{x}</s> : x}</span>) : 'pusta'}</span></div>)}</div> : <p className="muted">Nikt jeszcze nie zapisał listy.</p>)}
     <h3>Nowy draft</h3>
     <div className="form">
       <label>Nazwa<input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></label>
