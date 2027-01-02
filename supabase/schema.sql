@@ -541,7 +541,7 @@ begin
       continue;
     end if;
     update drafts set cur = d.cur, turn_at = case when d.status = 'live' then now() end where id = p_id;
-    perform public.draft_say(lg || 'Pick ' || d.cur || ' — teraz wybiera #' || t);
+    if lg <> '' then perform public.draft_say(lg || 'Pick ' || d.cur || ' — teraz wybiera #' || t); end if; -- zapis listy, z której nikt nie wszedł: bez wpisu na czacie
     return;
   end loop;
 end $$;
