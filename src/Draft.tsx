@@ -126,9 +126,10 @@ export default function Draft({ me }: { me: number }) {
     el.scrollTo({ left, top, behavior: first ? 'auto' : 'smooth' })
   }, [d?.id, curNo, ready, size])
 
+  const [sending, setSending] = useState(false)
   const pick = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!d || !txt.trim()) return
-    const { error } = await sb.rpc('draft_pick', { p_id: d.id, p_player: txt.trim() }); if (err(error)) setTxt('')
+    e.preventDefault(); if (!d || !txt.trim() || sending) return
+    setSending(true); const { error } = await sb.rpc('draft_pick', { p_id: d.id, p_player: txt.trim() }); setSending(false); if (err(error)) setTxt('')
   }
   const byNo = new Map(picks.map(p => [p.no, p]))
   const taken = new Set(picks.filter(p => p.player).map(p => p.player!.trim().toLowerCase()))
@@ -145,9 +146,7 @@ export default function Draft({ me }: { me: number }) {
     return <>
       <td className="lp">{k}</td>
       <td className={'pl' + (isCur ? ' cur' : '') + (p?.skipped ? ' skip' : '') + (admin || mine ? ' tap' : '')} title={p && !p.skipped ? hhmm(p.at) + (p.from_list ? ' · z listy' : '') : undefined} onClick={click}>
-        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur && myTurn && !admin ? <form onSubmit={pick} className="inpick">
-          <input autoFocus value={txt} maxLength={60} onChange={e => setTxt(e.target.value)} className={txt.trim() && taken.has(txt.trim().toLowerCase()) ? 'dup' : ''} /></form>
-          : isCur ? '⏳' : ''}</td>
+        {p?.player ? p.player : p?.skipped ? 'do dobrania' : isCur ? '⏳' : ''}</td>
       <td className="at">{p && !p.skipped ? hhmm(p.at) + (p.from_list ? '*' : '') : ''}</td>
     </>
   }
@@ -167,6 +166,11 @@ export default function Draft({ me }: { me: number }) {
             {toStart !== null && <b>⏱ {fmtLong(toStart)}</b>}
           </div>}
         </div>
+        {myTurn && !admin && <form onSubmit={pick} className="inpick">
+          <input autoFocus={matchMedia('(min-width:1100px)').matches} value={txt} maxLength={60} placeholder="Wpisz zawodnika…" aria-label="Zawodnik" autoComplete="off" enterKeyHint="done" onChange={e => setTxt(e.target.value)} />
+          <button disabled={!txt.trim() || sending}>Wybierz</button>
+          {txt.trim() && taken.has(txt.trim().toLowerCase()) && <small>Ten zawodnik jest już wybrany.</small>}
+        </form>}
         {mySkipped.map(p => <button key={p.no} className="ghost fill" onClick={async () => {
           const v = await ui.prompt(`Dobierz pominięty pick ${p.no}:`); if (v?.trim()) err((await sb.rpc('draft_fill', { p_id: d.id, p_no: p.no, p_player: v.trim() })).error)
         }}>➕ Dobierz pominięty pick {p.no}</button>)}

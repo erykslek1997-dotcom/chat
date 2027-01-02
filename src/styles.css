@@ -244,10 +244,6 @@ header .mebtn{margin-left:0}
 .rtab td.sum{padding:8px!important;text-align:right;white-space:nowrap;font-weight:700}
 .rtab td.sum>div{display:flex;justify-content:space-between;width:100%}
 .rtab textarea.rline{width:100%;box-sizing:border-box;background:transparent;border:0;color:#e8eaed;padding:8px;font:14px Roboto,Arial,sans-serif;resize:none;overflow:hidden;display:block}.rtab textarea.rline:focus{outline:2px solid #8ab4f8;outline-offset:-2px;background:#0d2240}
-.inpick input{background:transparent;border:0;border-radius:0;padding:0;font-size:inherit;color:#fff;width:100%;min-width:120px}
-.inpick input:focus{outline:none;border:0}
-.inpick input.dup{color:#ef5b5b}
-.inpick input::placeholder{color:#9aa0a6}
 /* ===== odświeżenie wyglądu (tylko CSS) ===== */
 :root{--bg:#121315;--panel:#1a1b1e;--line:#2a2c30;--text:#e9e9eb;--muted:#8e9096;--me:#3a63d8;--other:#222327;--ann:#d9b45a}
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.005em}
@@ -591,3 +587,6 @@ html,body{overscroll-behavior:none}
 .emoji>small{grid-column:1/-1;padding:4px 4px 0;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
 /* MAGICZNA w wysłanych wiadomościach: większe od tekstu */
 .cemo.mag{width:2.8em;height:2.8em;vertical-align:middle;margin:1px 2px}
+/* mój pick: wyraźne pole z przyciskiem nad tabelą */
+.inpick{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:var(--panel);border:1px solid var(--me);border-radius:12px}.inpick input{flex:1;min-width:0;font-size:16px;padding:11px 12px;border-radius:9px}.inpick button{font-size:16px;font-weight:600;padding:11px 18px;border-radius:9px}.inpick small{flex-basis:100%;color:#ef7b7b;font-size:13px}
+@media (min-width:1100px){.app .draft>.inpick{order:0;flex-shrink:0;border-width:0 0 1px;border-radius:0;padding:8px 14px;background:#1c2540}.app.dash .inpick input,.app.dash .inpick button{font-size:max(15px,var(--fs,15px));padding:.5em .8em}.app.dash .inpick input{max-width:26em}}
